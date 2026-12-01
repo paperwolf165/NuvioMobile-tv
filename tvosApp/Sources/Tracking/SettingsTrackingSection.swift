@@ -11,7 +11,7 @@ struct SettingsTrackingSection: View {
         NuvioPanel {
             VStack(alignment: .leading, spacing: 18) {
                 Label("Tracking", systemImage: "checkmark.rectangle.stack")
-                    .font(.title2.weight(.semibold))
+                    .nuvioTextStyle(.sectionTitle)
                 Text("Scrobble what you watch and browse your watchlist and lists in Library. Connections are per profile.")
                     .foregroundStyle(.secondary)
                 ForEach(TrackerProvider.allCases) { provider in

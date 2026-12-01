@@ -12,7 +12,7 @@ struct SettingsDevicesSection: View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
                     Label("Signed-in Devices", systemImage: "rectangle.connected.to.line.below")
-                        .font(.title2.weight(.semibold))
+                        .nuvioTextStyle(.sectionTitle)
                     Spacer()
                     if devices.isLoading { ProgressView() }
                 }

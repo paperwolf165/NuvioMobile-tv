@@ -117,6 +117,7 @@ public struct DetailsPosterCard: View {
             width: NuvioDesignTokens.Sizes.Cards.continueWatching.width,
             height: NuvioDesignTokens.Sizes.Cards.continueWatching.height
         )
+        .overlay(DetailsFocusRing(shape: RoundedRectangle(cornerRadius: NuvioDesignTokens.Shapes.posterRadius, style: .continuous)))
     }
 
     private var accessibilityValue: String {
@@ -132,18 +133,9 @@ struct DetailsPosterCardButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
+        // The ring is drawn by the label on its artwork only (DetailsFocusRing),
+        // so titles under the artwork are never cut by it.
         configuration.label
-            .overlay(
-                RoundedRectangle(
-                    cornerRadius: NuvioDesignTokens.Shapes.posterRadius,
-                    style: .continuous
-                )
-                .strokeBorder(
-                    isFocused ? NuvioDesignTokens.Colors.defaultFocus : .clear,
-                    lineWidth: NuvioDesignTokens.Focus.ringWidth
-                )
-                .allowsHitTesting(false)
-            )
             .scaleEffect(scale(configuration))
             .animation(
                 NuvioMotion.animation(for: .focus, reduceMotion: reduceMotion),
@@ -159,5 +151,21 @@ struct DetailsPosterCardButtonStyle: ButtonStyle {
         guard !reduceMotion else { return NuvioDesignTokens.Focus.reducedMotionScale }
         if configuration.isPressed { return NuvioDesignTokens.Focus.pressedScale }
         return isFocused ? NuvioDesignTokens.Focus.scale : 1
+    }
+}
+
+/// Focus ring for the artwork inside a card button label. Reads focus from
+/// inside the label, where `isFocused` reflects the enclosing button.
+struct DetailsFocusRing<S: InsettableShape>: View {
+    let shape: S
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        shape
+            .strokeBorder(NuvioDesignTokens.Colors.defaultFocus, lineWidth: NuvioDesignTokens.Focus.ringWidth)
+            .opacity(isFocused ? 1 : 0)
+            .shadow(color: .white.opacity(isFocused ? 0.25 : 0), radius: NuvioDesignTokens.Blur.soft)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }

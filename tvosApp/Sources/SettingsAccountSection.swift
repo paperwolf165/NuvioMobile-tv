@@ -5,6 +5,8 @@ struct SettingsAccountSection: View {
     @ObservedObject var addons: AddonStore
     @ObservedObject var profiles: TVProfileStore
     var focus: FocusState<SettingsView.Action?>.Binding
+    var showsAccount = true
+    var showsProfiles = true
     let onSignOut: () -> Void
     @State private var editingProfile: TVProfile?
     @State private var showsAddProfile = false
@@ -12,11 +14,9 @@ struct SettingsAccountSection: View {
     var body: some View {
         NuvioPanel {
             VStack(alignment: .leading, spacing: 20) {
-                Label("Account and Profile", systemImage: "person.crop.circle")
-                    .font(.title2.weight(.semibold))
-                accountRow
-                Divider()
-                profileRow
+                if showsAccount { accountRow }
+                if showsAccount && showsProfiles { Divider() }
+                if showsProfiles { profileRow }
             }
         }
         .sheet(item: $editingProfile) { profile in

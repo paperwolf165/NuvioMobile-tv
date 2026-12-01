@@ -180,6 +180,7 @@ struct DetailsEpisodeCard: View {
                         continueBadge
                     }
                 }
+                .overlay(DetailsFocusRing(shape: RoundedRectangle(cornerRadius: NuvioDesignTokens.Shapes.episodeRadius, style: .continuous)))
         }
         .buttonStyle(DetailsPosterCardButtonStyle())
         .accessibilityLabel(accessibilityLabel)

@@ -12,7 +12,7 @@ struct SettingsIntegrationsSection: View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
                     Label("Playback Integrations", systemImage: "sparkles.tv")
-                        .font(.title2.weight(.semibold))
+                        .nuvioTextStyle(.sectionTitle)
                     Spacer()
                     if integrations.isSyncing { ProgressView() }
                 }

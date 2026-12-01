@@ -130,14 +130,7 @@ struct DetailsCastMemberCard: View {
                     }
                 }
                 .frame(width: cardSize, height: cardSize)
-                .overlay(
-                    Circle()
-                        .strokeBorder(
-                            isFocused ? NuvioDesignTokens.Colors.defaultFocus : .clear,
-                            lineWidth: NuvioDesignTokens.Focus.ringWidth
-                        )
-                        .allowsHitTesting(false)
-                )
+                .overlay(DetailsFocusRing(shape: Circle()))
             }
             .buttonStyle(DetailsPosterCardButtonStyle())
             .accessibilityLabel(member.name)
