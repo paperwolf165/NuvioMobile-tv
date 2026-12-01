@@ -149,6 +149,7 @@
 		9EE7B517BA8792F45E2CD383 /* NuvioTypography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 131C50513FFF50412DA1D009 /* NuvioTypography.swift */; };
 		9F00217559B3AAC0AFEF55D3 /* SettingsLanguageCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2787A9491314EAC71FC2AC20 /* SettingsLanguageCatalog.swift */; };
 		A0BD3A24E14F3967135F0D89 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44E8A9DA69945B36709DBC01 /* SettingsView.swift */; };
+		A12D16DEA3A1C6DA18CB6282 /* FolderDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F569837631135F819AF0452 /* FolderDetailView.swift */; };
 		A2647018544D234E665599F6 /* NuvioAccountServiceProfiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03034C5B53855631AFCD548B /* NuvioAccountServiceProfiles.swift */; };
 		A661038A523081A1FB24F3D9 /* MPVMetalLayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 158C29FFFE770CF9A32C05D2 /* MPVMetalLayer.swift */; };
 		A6EE7A696D6986DF0B70A196 /* SyncDeltaState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C57EB7A5D35AB30FEDE1FC4 /* SyncDeltaState.swift */; };
@@ -339,6 +340,7 @@
 		4CC9181A82F45440F38E447B /* HomeCatalogViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeCatalogViews.swift; sourceTree = "<group>"; };
 		4CD3C35B7FCD2D34AB2F03FF /* ProfileAvatarCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileAvatarCatalog.swift; sourceTree = "<group>"; };
 		4E88AEBA9BE8EFF569254313 /* PosterCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PosterCardView.swift; sourceTree = "<group>"; };
+		4F569837631135F819AF0452 /* FolderDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderDetailView.swift; sourceTree = "<group>"; };
 		4F786C31DA81CDADA0FA78C8 /* SubtitleTimingDialog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleTimingDialog.swift; sourceTree = "<group>"; };
 		4F7D7B62F6F49435D9DF63AE /* AuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthStore.swift; sourceTree = "<group>"; };
 		4FFC449C8B388C4AA1C7C9DE /* TVSyncClientIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVSyncClientIdentity.swift; sourceTree = "<group>"; };
@@ -520,6 +522,7 @@
 				2946CE8C7E275A411AD91608 /* CollectionFolderEditorSection.swift */,
 				4A241ACEFE6FFD72C56D7FB1 /* CollectionFolderRail.swift */,
 				00C04870AB4D58B5EAC63A5C /* CollectionPresentation.swift */,
+				4F569837631135F819AF0452 /* FolderDetailView.swift */,
 				24A7FBBFAC97C8527CC4CD9B /* TMDBCollectionService.swift */,
 			);
 			path = Collections;
@@ -1153,6 +1156,7 @@
 				790E57ABF64BF130454DAFCE /* DiscoverPresentation.swift in Sources */,
 				0DE3CA12024E2A2AE334744C /* DiscoverView.swift in Sources */,
 				594EC92E3129DE177FCA3832 /* DiscoveryStore.swift in Sources */,
+				A12D16DEA3A1C6DA18CB6282 /* FolderDetailView.swift in Sources */,
 				1F4B4E72B1DFC43D7B86A4EB /* GridHomeModels.swift in Sources */,
 				0F648AC077C6B16C7BDB6001 /* GridHomeView.swift in Sources */,
 				AC4577A5428718E54A3D0FAD /* HeroEnrichment.swift in Sources */,

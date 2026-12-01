@@ -130,12 +130,12 @@ struct ModernHomeCatalogContent: View {
                     }
                     if !continueWatching.isEmpty {
                         rowContainer(key: "continue_watching") {
-                            personalRow(title: "Continue Watching", items: continueWatching, key: "continue_watching")
+                            personalRow(title: "Continue Watching", items: continueWatching, key: "continue_watching", claimsFocus: true)
                         }
                     }
                     if !upcoming.isEmpty {
                         rowContainer(key: "upcoming") {
-                            personalRow(title: "Upcoming", items: upcoming, key: "upcoming")
+                            personalRow(title: "Upcoming", items: upcoming, key: "upcoming", claimsFocus: continueWatching.isEmpty)
                         }
                     }
                     ForEach(collections) { collection in
@@ -143,7 +143,13 @@ struct ModernHomeCatalogContent: View {
                             CatalogCollectionRail(
                                 collection: collection,
                                 leadingInset: ModernHomeMetrics.rowLeading,
+                                claimsInitialFocus: continueWatching.isEmpty && upcoming.isEmpty && collection.id == collections.first?.id,
                                 onOpen: { onOpenCollection(collection) },
+                                onOpenFolder: { folder in
+                                    var target = collection
+                                    target.openFolderID = folder.id
+                                    onOpenCollection(target)
+                                },
                                 onFocus: { focusRow("collection_\(collection.id)") }
                             )
                         }
@@ -152,6 +158,8 @@ struct ModernHomeCatalogContent: View {
                         rowContainer(key: row.id) {
                             ModernRailRow(
                                 section: row,
+                                claimsInitialFocus: continueWatching.isEmpty && upcoming.isEmpty && collections.isEmpty
+                                    && row.id == presentation.catalogRows.first?.id,
                                 artworkProvider: artwork,
                                 onSelect: select,
                                 onFocus: { item in
@@ -196,7 +204,7 @@ struct ModernHomeCatalogContent: View {
 
     private static func anchorID(_ key: String) -> String { "row-anchor-\(key)" }
 
-    private func personalRow(title: String, items: [ContinueWatchingCard], key: String) -> some View {
+    private func personalRow(title: String, items: [ContinueWatchingCard], key: String, claimsFocus: Bool) -> some View {
         VStack(alignment: .leading, spacing: ModernHomeMetrics.dp(14)) {
             Text(title)
                 .nuvioTextStyle(.sectionTitle)
@@ -206,6 +214,7 @@ struct ModernHomeCatalogContent: View {
             ProgressRail(
                 items: items,
                 leadingInset: ModernHomeMetrics.rowLeading,
+                claimsInitialFocus: claimsFocus,
                 onSelect: selectProgress,
                 onFocus: { item in
                     focusRow(key)
@@ -474,4 +483,9 @@ private struct ModernHeroLogo: View {
             )
         }
     }
+}
+
+extension Notification.Name {
+    /// Posted when Home should take focus (e.g. after profile selection).
+    static let nuvioFocusHomeContent = Notification.Name("nuvio.tv.focusHomeContent")
 }

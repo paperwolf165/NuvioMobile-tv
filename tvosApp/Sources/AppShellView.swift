@@ -15,6 +15,7 @@ struct AppShellView: View {
     @State private var selection: AppSection
     @State private var path: [AppRoute] = []
     @State private var showProfileGateway = false
+    @State private var shellEpoch = 0
 
     init() {
         var initial: AppSection = .home
@@ -86,6 +87,10 @@ struct AppShellView: View {
                 }
             }
             .tabViewStyle(.sidebarAdaptable)
+            // Rebuilt after the profile gateway closes so tvOS evaluates
+            // default focus afresh (content, like Android) instead of
+            // restoring it to the tab sidebar.
+            .id(shellEpoch)
             .background(theme.background.ignoresSafeArea())
             .navigationDestination(for: AppRoute.self) { route in
                 switch route {
@@ -93,6 +98,10 @@ struct AppShellView: View {
                     DetailsView(summary: summary)
                 case .catalog(let listing):
                     CatalogGridScreen(listing: listing, onSelect: showDetails)
+                case .folder(let collection, let folderID):
+                    if let folder = collection.folders.first(where: { $0.id == folderID }) {
+                        FolderDetailView(collection: collection, folder: folder, onSelect: showDetails)
+                    }
                 case .collection(let collection):
                     CollectionDetailView(collection: collection, onSelect: showDetails)
                 case .player(let route):
@@ -154,7 +163,13 @@ struct AppShellView: View {
     }
 
     private func showCollection(_ collection: TVCollection) {
-        path.append(.collection(collection))
+        if let folderID = collection.openFolderID {
+            var base = collection
+            base.openFolderID = nil
+            path.append(.folder(base, folderID))
+        } else {
+            path.append(.collection(collection))
+        }
     }
 
     private func synchronizeAccount() async {
@@ -242,6 +257,11 @@ struct AppShellView: View {
             onSelection: { outcome in
                 profileStore.select(outcome.profile.id)
                 showProfileGateway = false
+                selection = .home
+                shellEpoch += 1
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    NotificationCenter.default.post(name: .nuvioFocusHomeContent, object: nil)
+                }
             }
         )
     }
@@ -255,6 +275,7 @@ enum AppRoute: Hashable {
     case details(MetaSummary)
     case catalog(CatalogListing)
     case collection(TVCollection)
+    case folder(TVCollection, String)
     case player(PlayerRoute)
 }
 

@@ -109,6 +109,9 @@ struct TVCollection: Decodable, Equatable, Hashable, Identifiable {
     let backdropImageUrl: String?
     let pinToTop: Bool
     let folders: [TVCollectionFolder]
+    /// Navigation hint: open this folder directly (Android opens the folder
+    /// detail from a Home collection row). Not part of the synced model.
+    var openFolderID: String? = nil
 
     private enum CodingKeys: String, CodingKey {
         case id, title, backdropImageUrl, pinToTop, folders

@@ -2,6 +2,7 @@ import SwiftUI
 
 public struct ModernRailRow: View {
     public let section: RailSection
+    var claimsInitialFocus = false
     public let artworkProvider: PosterArtworkProvider
     public let onSelect: (RailItem) -> Void
     public let onFocus: (RailItem) -> Void
@@ -13,6 +14,7 @@ public struct ModernRailRow: View {
 
     public init(
         section: RailSection,
+        claimsInitialFocus: Bool = false,
         artworkProvider: @escaping PosterArtworkProvider,
         onSelect: @escaping (RailItem) -> Void,
         onFocus: @escaping (RailItem) -> Void = { _ in },
@@ -20,6 +22,7 @@ public struct ModernRailRow: View {
         onPrefetch: @escaping (String) -> Void = { _ in }
     ) {
         self.section = section
+        self.claimsInitialFocus = claimsInitialFocus
         self.artworkProvider = artworkProvider
         self.onSelect = onSelect
         self.onFocus = onFocus
@@ -76,6 +79,9 @@ public struct ModernRailRow: View {
         .onChange(of: section.id) { _, newSectionID in
             prefetchTrigger.reset()
             prefetchTrigger.updateAction { onPrefetch(newSectionID) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .nuvioFocusHomeContent)) { _ in
+            if claimsInitialFocus { focusedItemID = section.items.first?.id }
         }
         .onChange(of: focusedItemID) { _, newItemID in
             if let newItemID,

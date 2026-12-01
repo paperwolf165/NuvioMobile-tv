@@ -5,6 +5,7 @@ import SwiftUI
 struct CatalogCollectionRail: View {
     let collection: TVCollection
     var leadingInset: CGFloat = 48
+    var claimsInitialFocus = false
     let onOpen: () -> Void
     var onOpenFolder: ((TVCollectionFolder) -> Void)? = nil
     var onFocus: () -> Void = {}
@@ -34,6 +35,9 @@ struct CatalogCollectionRail: View {
             .scrollClipDisabled()
         }
         .focusSection()
+        .onReceive(NotificationCenter.default.publisher(for: .nuvioFocusHomeContent)) { _ in
+            if claimsInitialFocus { focusedFolderID = collection.folders.first?.id }
+        }
         .onChange(of: focusedFolderID) { _, id in
             if id != nil { onFocus() }
         }

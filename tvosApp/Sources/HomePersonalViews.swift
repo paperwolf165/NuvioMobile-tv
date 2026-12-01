@@ -4,6 +4,9 @@ import UIKit
 struct ProgressRail: View {
     let items: [ContinueWatchingCard]
     var leadingInset: CGFloat = 48
+    /// The first Home row takes focus when Home asks for it (Android lands
+    /// on the first row; after the profile gateway focus fell to the sidebar).
+    var claimsInitialFocus = false
     let onSelect: (ContinueWatchingCard) -> Void
     var onFocus: (ContinueWatchingCard) -> Void = { _ in }
 
@@ -24,6 +27,9 @@ struct ProgressRail: View {
         .focusSection()
         .onChange(of: focusedID) { _, id in
             if let id, let item = items.first(where: { $0.id == id }) { onFocus(item) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .nuvioFocusHomeContent)) { _ in
+            if claimsInitialFocus { focusedID = items.first?.id }
         }
     }
 }
