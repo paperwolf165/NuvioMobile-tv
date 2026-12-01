@@ -22,6 +22,16 @@ extension MPVPlayerController {
             mpv_get_property(mpv, "seeking", MPV_FORMAT_FLAG, &seeking)
             let isPaused = paused != 0
             let isLoading = cachePaused != 0 || seeking != 0
+#if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-audit-sid"),
+               let raw = mpv_get_property_string(mpv, "sub-text") {
+                let text = String(cString: raw)
+                mpv_free(raw)
+                var visibility: Int32 = 0
+                mpv_get_property(mpv, "sub-visibility", MPV_FORMAT_FLAG, &visibility)
+                AppLog.playback.notice("audit sub-text t=\(position) vis=\(visibility) text=\(text, privacy: .public)")
+            }
+#endif
             Task { @MainActor [weak self] in
                 self?.session.update(position: position, duration: duration)
                 self?.session.update(paused: isPaused, loading: isLoading)

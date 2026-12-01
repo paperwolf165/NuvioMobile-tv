@@ -105,6 +105,9 @@ struct SkipIntroButtonView: View {
                 autoHideTrack
             }
             .frame(minWidth: 96)
+            // The progress track is flexible; without this the button
+            // stretched across the whole screen.
+            .fixedSize()
         }
         .buttonStyle(SkipIntroButtonStyle(focused: isFocused))
         .focused($focusRequested)

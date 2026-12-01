@@ -23,7 +23,11 @@ extension MPVPlayerController {
             Task { @MainActor in session.update(loading: false, error: "Could not initialize the MPV player.") }
             return
         }
+#if DEBUG
+        mpv_request_log_messages(mpv, "v")
+#else
         mpv_request_log_messages(mpv, "warn")
+#endif
         var layerPointer = Int64(Int(bitPattern: Unmanaged.passUnretained(metalLayer).toOpaque()))
         setOption(mpv, "wid", format: MPV_FORMAT_INT64, value: &layerPointer)
         setOption(mpv, "vo", "gpu-next")
@@ -51,6 +55,28 @@ extension MPVPlayerController {
         setOption(mpv, "vulkan-async-compute", "no")
         setOption(mpv, "vulkan-async-transfer", "no")
         setOption(mpv, "vulkan-disable-interop", "yes")
+        // libass on tvOS: the default "sans-serif" family does not resolve
+        // through Core Text, so text subtitles decoded but drew nothing.
+        // Point libass at the bundled fonts and name a family it can find.
+        if let fontsDir = Self.bundledFontsDirectory {
+            setOption(mpv, "sub-fonts-dir", fontsDir)
+            setOption(mpv, "osd-fonts-dir", fontsDir)
+        }
+        setOption(mpv, "sub-font", "Inter")
+        setOption(mpv, "osd-font", "Inter")
+        setOption(mpv, "sub-font-provider", "auto")
+#if DEBUG
+        let auditArgs = ProcessInfo.processInfo.arguments
+        if let i = auditArgs.firstIndex(of: "-audit-mpv-opt"), auditArgs.indices.contains(i + 1) {
+            for pair in auditArgs[i + 1].split(separator: ",") {
+                let kv = pair.split(separator: "=", maxSplits: 1).map(String.init)
+                if kv.count == 2 { setOption(mpv, kv[0], kv[1]) }
+            }
+        }
+#endif
+        // Pick subtitles in the device language and fall back to default-flagged tracks.
+        setOption(mpv, "subs-match-os-language", "yes")
+        setOption(mpv, "subs-fallback", "yes")
         setOption(mpv, "keep-open", "yes")
         setOption(mpv, "target-colorspace-hint", "yes")
         setOption(mpv, "tone-mapping", "auto")
@@ -75,6 +101,24 @@ extension MPVPlayerController {
                 switch event.pointee.event_id {
                 case MPV_EVENT_FILE_LOADED, MPV_EVENT_PLAYBACK_RESTART:
                     self.applyPendingStartPosition()
+#if DEBUG
+                    if event.pointee.event_id == MPV_EVENT_FILE_LOADED {
+                        let args = ProcessInfo.processInfo.arguments
+                        if let i = args.firstIndex(of: "-audit-sid"), args.indices.contains(i + 1) {
+                            mpv_set_property_string(mpv, "sid", args[i + 1])
+                        }
+                        if args.contains("-audit-mpv-shot") {
+                            let path = NSTemporaryDirectory() + "mpv-sub-shot.png"
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                                self.command("screenshot-to-file", path, "subtitles")
+                                AppLog.playback.notice("audit mpv shot \(path, privacy: .public)")
+                            }
+                        }
+                        if args.contains("-audit-osd") {
+                            self.command("show-text", "OSD TEST Hello", "60000")
+                        }
+                    }
+#endif
                     let parameters = PlayerStreamParameters.read(from: mpv)
                     Task { @MainActor in
                         self.session.update(paused: false, loading: false)
@@ -92,11 +136,38 @@ extension MPVPlayerController {
                             Task { @MainActor in self.session.markEnded() }
                         }
                     }
+#if DEBUG
+                case MPV_EVENT_LOG_MESSAGE:
+                    if let data = event.pointee.data {
+                        let message = UnsafePointer<mpv_event_log_message>(OpaquePointer(data)).pointee
+                        let prefix = message.prefix.map { String(cString: $0) } ?? "?"
+                        let text = message.text.map { String(cString: $0) } ?? ""
+                        AppLog.playback.notice("mpv[\(prefix, privacy: .public)] \(text.trimmingCharacters(in: .whitespacesAndNewlines), privacy: .public)")
+                    }
+#endif
                 default: break
                 }
             }
         }
     }
+
+    /// The fonts sit at the bundle root next to the executable, and mpv
+    /// reads every file in a fonts dir, so stage just the font files in a
+    /// dedicated cache folder once.
+    static let bundledFontsDirectory: String? = {
+        let fileManager = FileManager.default
+        guard let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
+        let directory = caches.appendingPathComponent("mpv-fonts", isDirectory: true)
+        try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        for name in ["inter_variable", "dm_sans_variable", "opensans_variable"] {
+            guard let source = Bundle.main.url(forResource: name, withExtension: "ttf") else { continue }
+            let target = directory.appendingPathComponent("\(name).ttf")
+            if !fileManager.fileExists(atPath: target.path) {
+                try? fileManager.copyItem(at: source, to: target)
+            }
+        }
+        return directory.path
+    }()
 
     func command(_ values: String...) {
         guard let mpv else { return }

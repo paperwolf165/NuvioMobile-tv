@@ -104,16 +104,6 @@ struct PlayerView: View {
             Color.black.ignoresSafeArea()
             MPVPlayerView(session: session).ignoresSafeArea()
                 .onAppear { session.onControlPress = handleControlPress }
-            SkipIntroButtonView(
-                interval: integrations.settings.skipIntroEnabled ? activeSkipInterval : nil,
-                dismissed: false,
-                controlsVisible: controls.isVisible,
-                onSkip: {
-                    if let interval = activeSkipInterval {
-                        skip(interval)
-                    }
-                }
-            )
             playerOverlayLayers
             if chrome.isControlsVisible {
                 PlayerControlsOverlay(
@@ -138,6 +128,22 @@ struct PlayerView: View {
                 )
                 .transition(.opacity)
             }
+            // Android: one skip button, bottom-start (32dp in), lifted above
+            // the controls while they are visible and drawn over them.
+            SkipIntroButtonView(
+                interval: integrations.settings.skipIntroEnabled ? activeSkipInterval : nil,
+                dismissed: false,
+                controlsVisible: controls.isVisible,
+                onSkip: {
+                    if let interval = activeSkipInterval {
+                        skip(interval)
+                    }
+                }
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .padding(.leading, 72)
+            .padding(.bottom, chrome.isControlsVisible ? 250 : 96)
+            .animation(.easeInOut(duration: 0.25), value: chrome.isControlsVisible)
             if let error = session.errorMessage {
                 PlayerErrorView(message: error) { dismiss() }
             }
@@ -213,6 +219,9 @@ struct PlayerView: View {
                 videoID: route.videoID,
                 contentID: route.summary.id
             ) ?? progressStore.progress(for: route.contentID)?.resumablePosition
+#if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-audit-no-resume") { resumePosition = nil }
+#endif
             session.load(
                 url: route.url,
                 startPosition: resumePosition,

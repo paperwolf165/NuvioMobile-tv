@@ -54,6 +54,9 @@ final class MPVPlayerController: UIViewController {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         metalLayer.frame = view.bounds
+        // Without the screen scale mpv placed subtitles at doubled
+        // coordinates (bottom-centre text landed off-screen). iOS sets this too.
+        metalLayer.contentsScale = scale
         metalLayer.drawableSize = CGSize(width: view.bounds.width * scale, height: view.bounds.height * scale)
         CATransaction.commit()
         if let url = pendingURL, view.window != nil, view.bounds.width > 1 {
@@ -207,6 +210,9 @@ final class MPVPlayerController: UIViewController {
     /// border style, colors, and the SDH filter, property for property.
     func applySubtitleStyle(_ style: SubtitleStyleOptions) {
         guard let mpv else { return }
+#if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-audit-no-substyle") { return }
+#endif
         var scale = min(max(Double(style.sizePercent) / 100.0, 0.5), 3.0)
         let offsetRange = SubtitleStyleOptions.verticalOffsetRange
         let clampedOffset = min(

@@ -3,7 +3,12 @@ import Foundation
 #if DEBUG
 extension PlayerRoute {
     static var sampleAuditRoute: PlayerRoute {
-        let sampleURL = URL(string: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4")!
+        // DEBUG `-audit-player-url <url>` plays any stream (e.g. an MKV with
+        // embedded subtitle tracks) through the audit route.
+        let arguments = ProcessInfo.processInfo.arguments
+        let override = arguments.firstIndex(of: "-audit-player-url")
+            .flatMap { arguments.indices.contains($0 + 1) ? URL(string: arguments[$0 + 1]) : nil }
+        let sampleURL = override ?? URL(string: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4")!
         let summary = MetaSummary(
             id: "tt0903747",
             type: "series",

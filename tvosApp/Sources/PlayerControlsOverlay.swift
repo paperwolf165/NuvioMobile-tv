@@ -26,15 +26,13 @@ struct PlayerControlsOverlay: View {
             VStack(spacing: 0) {
                 header
                 Spacer()
-                if let activeSkipInterval { skipButton(activeSkipInterval) }
-                Spacer()
                 bottomControls
             }
             .padding(.horizontal, 72)
             .padding(.top, 52)
             .padding(.bottom, 48)
         }
-        .defaultFocus($focus, activeSkipInterval == nil ? .timeline : .skip)
+        .defaultFocus($focus, .timeline)
         .onAppear { scrubPosition = session.position }
         .onChange(of: session.position) { _, position in
             scrubPosition = position
