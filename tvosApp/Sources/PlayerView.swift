@@ -208,13 +208,18 @@ struct PlayerView: View {
             }
 #endif
             session.updateActiveSourceName(route.initialSource?.name ?? route.sourceName)
-            scrobbler = TrackingScrobbler(
+#if DEBUG
+            let isAuditRoute = ProcessInfo.processInfo.arguments.contains("-audit-route-player")
+#else
+            let isAuditRoute = false
+#endif
+            if !isAuditRoute { scrobbler = TrackingScrobbler(
                 store: trackers,
                 contentID: route.summary.id,
                 contentType: route.summary.type,
                 season: route.seasonNumber,
                 episode: route.episodeNumber
-            )
+            ) }
             resumePosition = syncedProgress.resumablePosition(
                 videoID: route.videoID,
                 contentID: route.summary.id
@@ -409,6 +414,11 @@ struct PlayerView: View {
     }
 
     func saveProgress() {
+#if DEBUG
+        // The audit route plays test clips labelled as a real title; never
+        // write its progress, watched state or scrobbles to the account.
+        if ProcessInfo.processInfo.arguments.contains("-audit-route-player") { return }
+#endif
         progressStore.save(
             contentID: route.contentID,
             position: session.position,

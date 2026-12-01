@@ -7,6 +7,7 @@ final class MPVPlayerController: UIViewController {
     let metalLayer = MPVMetalLayer()
     let eventQueue = DispatchQueue(label: "nuvio.tv.mpv.events", qos: .userInitiated)
     var mpv: OpaquePointer?
+    var wakeupBox: Unmanaged<MPVWakeupBox>?
     private var progressTimer: Timer?
     private var pendingURL: URL?
     private var pendingStartPosition: Double?
@@ -256,6 +257,11 @@ final class MPVPlayerController: UIViewController {
 
     deinit {
         progressTimer?.invalidate()
-        if let mpv { mpv_terminate_destroy(mpv) }
+        if let mpv {
+            // Stop callbacks before teardown, then destroy (joins mpv's threads).
+            mpv_set_wakeup_callback(mpv, nil, nil)
+            mpv_terminate_destroy(mpv)
+        }
+        wakeupBox?.release()
     }
 }

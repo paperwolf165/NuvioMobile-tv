@@ -74,9 +74,23 @@ extension MPVPlayerController {
             }
         }
 #endif
-        // Pick subtitles in the device language and fall back to default-flagged tracks.
-        setOption(mpv, "subs-match-os-language", "yes")
-        setOption(mpv, "subs-fallback", "yes")
+        // Track choice follows the Playback settings like Android: preferred
+        // (then secondary) subtitle and audio languages, falling back to
+        // default-flagged tracks. "none" turns subtitles off.
+        let subtitle = Self.storedSetting("playback.preferredSubtitleLanguage") ?? "en"
+        let secondary = Self.storedSetting("playback.secondarySubtitleLanguage")
+        if subtitle == "none" || subtitle == "off" {
+            setOption(mpv, "sid", "no")
+        } else {
+            let codes = [subtitle, secondary].compactMap { $0 }.filter { $0 != "none" }
+            setOption(mpv, "slang", codes.flatMap(Self.languageCodes).joined(separator: ","))
+            setOption(mpv, "subs-fallback", "default")
+        }
+        let audio = Self.storedSetting("playback.preferredAudioLanguage") ?? "device"
+        let audioCodes = audio == "device" || audio == "system"
+            ? Self.languageCodes(Locale.current.language.languageCode?.identifier ?? "en")
+            : Self.languageCodes(audio)
+        setOption(mpv, "alang", audioCodes.joined(separator: ","))
         setOption(mpv, "keep-open", "yes")
         setOption(mpv, "target-colorspace-hint", "yes")
         setOption(mpv, "tone-mapping", "auto")
@@ -87,13 +101,19 @@ extension MPVPlayerController {
         }
         didConfigureAudioSession = true
         audioSession.activate()
+        // mpv calls this from its own threads, possibly while the controller
+        // is being deallocated. Going through a retained box with a weak
+        // reference avoids touching (or weak-referencing) a dying controller,
+        // which crashed the app when leaving the player.
+        let box = MPVWakeupBox(controller: self)
+        wakeupBox = Unmanaged.passRetained(box)
         mpv_set_wakeup_callback(mpv, { context in
             guard let context else { return }
-            Unmanaged<MPVPlayerController>.fromOpaque(context).takeUnretainedValue().readEvents()
-        }, Unmanaged.passUnretained(self).toOpaque())
+            Unmanaged<MPVWakeupBox>.fromOpaque(context).takeUnretainedValue().controller?.readEvents()
+        }, wakeupBox?.toOpaque())
     }
 
-    private func readEvents() {
+    func readEvents() {
         eventQueue.async { [weak self] in
             guard let self, let mpv = self.mpv else { return }
             while true {
@@ -151,6 +171,28 @@ extension MPVPlayerController {
         }
     }
 
+    /// Parity settings are stored as "o:<code>" under nuvio.tv.settings.v2.
+    static func storedSetting(_ id: String) -> String? {
+        guard let raw = UserDefaults.standard.string(forKey: "nuvio.tv.settings.v2.\(id)"),
+              raw.hasPrefix("o:") else { return nil }
+        return String(raw.dropFirst(2))
+    }
+
+    /// mpv matches track languages literally; tracks use 2- or 3-letter
+    /// codes (en / eng), so pass both.
+    static func languageCodes(_ code: String) -> [String] {
+        let base = code.split(separator: "-").first.map(String.init)?.lowercased() ?? code.lowercased()
+        var codes = [base]
+        if let alpha3 = Locale.LanguageCode(base).identifier(.alpha3) { codes.append(alpha3) }
+        // Matroska often uses ISO 639-2/B codes.
+        let bibliographic = ["de": "ger", "fr": "fre", "zh": "chi", "nl": "dut", "cs": "cze", "el": "gre",
+                             "ro": "rum", "sk": "slo", "fa": "per", "hy": "arm", "ka": "geo", "mk": "mac",
+                             "ms": "may", "my": "bur", "is": "ice", "sq": "alb", "eu": "baq", "bo": "tib", "cy": "wel"]
+        if let b = bibliographic[base] { codes.append(b) }
+        if code.lowercased() != base { codes.insert(code.lowercased(), at: 0) }
+        return Array(NSOrderedSet(array: codes)) as? [String] ?? codes
+    }
+
     /// The fonts sit at the bundle root next to the executable, and mpv
     /// reads every file in a fonts dir, so stage just the font files in a
     /// dedicated cache folder once.
@@ -189,4 +231,10 @@ extension MPVPlayerController {
     func setOption(_ mpv: OpaquePointer, _ name: String, format: mpv_format, value: inout Int64) {
         _ = mpv_set_option(mpv, name, format, &value)
     }
+}
+
+/// Wakeup context for mpv: outlives the controller until mpv is destroyed.
+final class MPVWakeupBox {
+    weak var controller: MPVPlayerController?
+    init(controller: MPVPlayerController) { self.controller = controller }
 }

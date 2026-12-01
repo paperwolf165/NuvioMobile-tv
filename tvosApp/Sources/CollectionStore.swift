@@ -95,6 +95,18 @@ final class CollectionStore: ObservableObject {
         return loaded.filter { seen.insert("\($0.type):\($0.id)").inserted }
     }
 
+    /// Android `catalogTypesMatch`: movie/series aliases compare equal.
+    private static func typesMatch(_ first: String, _ second: String) -> Bool {
+        func key(_ value: String) -> String {
+            switch value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+            case "movie", "movies", "film": return "movie"
+            case "series", "tv", "show", "shows": return "series"
+            default: return value.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
+        return key(first) == key(second)
+    }
+
     func descriptors(
         for folder: TVCollectionFolder,
         addons: [HomeAddon]
@@ -125,20 +137,38 @@ final class CollectionStore: ObservableObject {
     ) -> CatalogDescriptor? {
         guard source.provider.lowercased() == "addon",
               let addonID = source.addonId,
-              let addon = addons.first(where: { $0.manifest.id == addonID }),
-              let type = source.type,
+              let type = source.type?.trimmingCharacters(in: .whitespacesAndNewlines),
               let catalogID = source.catalogId else { return nil }
-        let catalog = addon.manifest.catalogs.first {
-            $0.id == catalogID && $0.type == type
+        // Android FolderDetailViewModel: the declared addon first (exact
+        // type, then same type family, then the id before any comma), then
+        // any installed addon that has the catalog.
+        func find(in addon: HomeAddon, id: String) -> AddonCatalog? {
+            let candidates = addon.manifest.catalogs.filter { $0.id == id }
+            return candidates.first { $0.type == type }
+                ?? (candidates.count == 1 ? candidates.first.flatMap { Self.typesMatch($0.type, type) ? $0 : nil } : nil)
         }
+        var resolvedAddon = addons.first(where: { $0.manifest.id == addonID })
+        var catalog = resolvedAddon.flatMap { find(in: $0, id: catalogID) }
+            ?? resolvedAddon.flatMap { find(in: $0, id: String(catalogID.split(separator: ",").first ?? Substring(catalogID))) }
+        if catalog == nil {
+            for candidate in addons {
+                if let match = find(in: candidate, id: catalogID) {
+                    resolvedAddon = candidate
+                    catalog = match
+                    break
+                }
+            }
+        }
+        guard let addon = resolvedAddon else { return nil }
         return CatalogDescriptor(
             baseURL: addon.baseURL,
             addonID: addonID,
             addonName: addon.name,
-            type: type,
+            type: catalog?.type ?? type,
             catalogID: catalogID,
             catalogName: source.title?.trimmedNonEmpty ?? catalog?.name ?? catalogID,
-            genre: source.genre,
+            // Android buildCatalogExtraArgs: blank or "None" means no genre filter.
+            genre: source.genre?.trimmedNonEmpty.flatMap { $0.caseInsensitiveCompare("None") == .orderedSame ? nil : $0 },
             genres: catalog?.extra.first { $0.name == "genre" }?.options ?? [],
             supportsPagination: catalog?.extra.contains { $0.name == "skip" } ?? true
         )

@@ -126,6 +126,10 @@ extension NuvioAccountService {
         guard (200..<300).contains(http.statusCode) else {
             throw AccountServiceError.http(status: http.statusCode, message: nil)
         }
+#if DEBUG
+        let preview = String(decoding: data.prefix(600), as: UTF8.self)
+        AppLog.sync.notice("collections.raw bytes=\(data.count) head=\(preview, privacy: .private)")
+#endif
         let rows = try JSONDecoder().decode([CollectionSyncBlob].self, from: data)
         let rawRows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
         let rawCollections = rawRows?.first?["collections_json"]
