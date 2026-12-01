@@ -74,6 +74,20 @@ xcodebuild \
   build
 ```
 
+## Deploy to a paired Apple TV (one command)
+
+1. Pair the Apple TV with Xcode once: on the Apple TV open Settings > Remotes and Devices > Remote App and Devices, then pair it from Xcode > Window > Devices and Simulators.
+2. Sign in to Xcode with your Apple ID (Settings > Accounts).
+3. Copy `tvosApp/Configuration/Secrets.example.xcconfig` to `Secrets.xcconfig` (gitignored) and set `DEVELOPMENT_TEAM` plus your own `TVOS_BUNDLE_IDENTIFIER` and `TVOS_TOP_SHELF_BUNDLE_IDENTIFIER`.
+4. Run:
+
+```sh
+./scripts/deploy-appletv.sh               # first paired Apple TV
+./scripts/deploy-appletv.sh "Living Room"  # by name or UDID
+```
+
+A free Apple ID signs builds for 7 days; rerun the script to refresh. Data on the Apple TV is kept.
+
 ## Run on a physical Apple TV through USB-C
 
 1. Connect the Apple TV to the Mac with a USB-C cable.

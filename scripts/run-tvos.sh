@@ -46,7 +46,7 @@ app_path="$derived_data/Build/Products/Debug-appletvos/Nuvio.app"
 
 if [[ -z "$device_id" ]]; then
   echo "A device identifier is required." >&2
-  echo "Connect the Apple TV through USB-C and run: xcrun devicectl list devices" >&2
+  echo "Pair the Apple TV in Xcode (Window > Devices and Simulators) and run: xcrun devicectl list devices" >&2
   echo "Then pass the identifier or set TVOS_DEVICE_ID." >&2
   exit 1
 fi
@@ -87,6 +87,7 @@ xcodebuild \
   -derivedDataPath "$derived_data" \
   -clonedSourcePackagesDirPath "$package_cache" \
   -allowProvisioningUpdates \
+  -allowProvisioningDeviceRegistration \
   DEVELOPMENT_TEAM="$development_team" \
   CODE_SIGN_STYLE="$sign_style" \
   TVOS_BUNDLE_IDENTIFIER="$bundle_id" \
