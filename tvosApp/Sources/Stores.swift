@@ -5,11 +5,19 @@ final class LibraryStore: ObservableObject {
     @Published private(set) var items: [MetaSummary] = []
 
     private let defaults: UserDefaults
-    private let key = "nuvio.tv.library.v1"
+    private let deltaStore: SyncDeltaStateStore
+    private static let storagePrefix = "nuvio.tv.library.v2."
+    private static let legacyKey = "nuvio.tv.library.v1"
+    private var profileID = 1
     private var accountContext: (auth: AuthStore, profileID: Int)?
+    /// `type:id` keys toggled locally whose push has not succeeded yet.
+    /// Remote delta events skip these so an unsent change is not undone.
+    private var pendingKeys: Set<String> = []
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        self.deltaStore = SyncDeltaStateStore(defaults: defaults)
+        migrateLegacyStorage()
         load()
     }
 
@@ -26,6 +34,7 @@ final class LibraryStore: ObservableObject {
             items.insert(item, at: 0)
             removed = false
         }
+        pendingKeys.insert(Self.key(item))
         save()
         Task { await pushMutation(item, removed: removed) }
     }
@@ -33,25 +42,93 @@ final class LibraryStore: ObservableObject {
     func clearForLogout() {
         items = []
         accountContext = nil
-        defaults.removeObject(forKey: key)
+        pendingKeys = []
+        profileID = 1
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(Self.storagePrefix) {
+            defaults.removeObject(forKey: key)
+        }
     }
 
+    func selectProfile(_ profileID: Int) {
+        guard self.profileID != profileID else { return }
+        self.profileID = profileID
+        load()
+    }
+
+    /// Pulls library changes through the `library` delta cursor, taking a
+    /// fully paged snapshot the first time (the old single 500-row pull cut
+    /// larger libraries short). Android `LibrarySyncService`.
     func syncFromAccount(auth: AuthStore, profileID: Int, service: NuvioAccountService = NuvioAccountService()) async {
+        selectProfile(profileID)
         guard auth.session != nil else { return }
         accountContext = (auth, profileID)
         do {
             let token = try await auth.validAccessToken()
-            items = try await service.library(accessToken: token, profileID: profileID)
-                .map(\.summary)
-                .uniqued(by: { "\($0.type):\($0.id)" })
+            await retryPendingMutations(service: service, token: token, profileID: profileID)
+            _ = try await SyncDeltaRunner.run(
+                surface: .library,
+                profileID: profileID,
+                stateStore: deltaStore,
+                fetchCursor: { try await service.deltaCursor(.library, accessToken: token, profileID: profileID) },
+                snapshot: { try await self.applySnapshot(service: service, token: token, profileID: profileID) },
+                fetchPage: { since in
+                    try await service.libraryDelta(
+                        accessToken: token,
+                        profileID: profileID,
+                        since: since,
+                        limit: SyncDeltaRunner.pageSize
+                    )
+                },
+                eventID: \.eventID,
+                apply: { events in self.applyDelta(events) }
+            )
+            guard self.profileID == profileID else { return }
             save()
+        } catch is CancellationError {
+            return
         } catch {
             AppLog.sync.error("Library sync failed profile=\(profileID) detail=\(AppLog.safeDescription(error), privacy: .public)")
         }
     }
 
+    private func applySnapshot(service: NuvioAccountService, token: String, profileID: Int) async throws {
+        let pageSize = 500
+        var remote: [MetaSummary] = []
+        var offset = 0
+        while true {
+            let page = try await service.libraryPage(accessToken: token, profileID: profileID, limit: pageSize, offset: offset)
+            remote.append(contentsOf: page.map(\.summary))
+            if page.count < pageSize { break }
+            offset += pageSize
+        }
+        guard self.profileID == profileID else { throw CancellationError() }
+        var next = remote.uniqued(by: Self.key)
+        // Keep unsent local changes on top of the server snapshot.
+        let pendingLocal = items.filter { pendingKeys.contains(Self.key($0)) }
+        next.removeAll { pendingKeys.contains(Self.key($0)) }
+        items = pendingLocal + next
+    }
+
+    private func applyDelta(_ events: [SyncLibraryEvent]) -> (upserts: Int, deletes: Int) {
+        var upserts = 0
+        var deletes = 0
+        for event in events {
+            let key = "\((event.contentType ?? "").lowercased()):\(event.contentID)"
+            if pendingKeys.contains(key) { continue }
+            if SyncDeltaOperation.isDelete(event.operation) {
+                items.removeAll { $0.id == event.contentID && (event.contentType == nil || $0.type == event.contentType) }
+                deletes += 1
+            } else if SyncDeltaOperation.isUpsert(event.operation), let summary = event.summary {
+                items.removeAll { Self.key($0) == Self.key(summary) }
+                items.insert(summary, at: 0)
+                upserts += 1
+            }
+        }
+        return (upserts, deletes)
+    }
+
     private func pushMutation(_ item: MetaSummary, removed: Bool) async {
-        guard let context = accountContext else { return }
+        guard let context = accountContext, context.profileID == profileID else { return }
         do {
             let token = try await context.auth.validAccessToken()
             let service = NuvioAccountService()
@@ -60,20 +137,77 @@ final class LibraryStore: ObservableObject {
             } else {
                 try await service.saveLibraryItem(item, accessToken: token, profileID: context.profileID)
             }
+            guard profileID == context.profileID else { return }
+            pendingKeys.remove(Self.key(item))
+            save()
         } catch {
             AppLog.sync.error("Library mutation push failed profile=\(context.profileID) detail=\(AppLog.safeDescription(error), privacy: .public)")
         }
     }
 
+    /// Re-sends toggles whose push failed earlier (offline, expired token).
+    /// The current local state decides whether it is an add or a remove.
+    private func retryPendingMutations(service: NuvioAccountService, token: String, profileID: Int) async {
+        for key in pendingKeys {
+            guard self.profileID == profileID,
+                  let separator = key.firstIndex(of: ":") else { continue }
+            let type = String(key[..<separator])
+            let id = String(key[key.index(after: separator)...])
+            do {
+                if let item = items.first(where: { Self.key($0) == key }) {
+                    try await service.saveLibraryItem(item, accessToken: token, profileID: profileID)
+                } else {
+                    let stub = MetaSummary(
+                        id: id, type: type, name: "", poster: nil, background: nil,
+                        description: nil, releaseInfo: nil, genres: []
+                    )
+                    try await service.deleteLibraryItem(stub, accessToken: token, profileID: profileID)
+                }
+                pendingKeys.remove(key)
+            } catch {
+                AppLog.sync.warning("Library retry failed profile=\(profileID) detail=\(AppLog.safeDescription(error), privacy: .public)")
+            }
+        }
+        save()
+    }
+
+    private static func key(_ item: MetaSummary) -> String {
+        "\(item.type.lowercased()):\(item.id)"
+    }
+
+    private struct Persisted: Codable {
+        var items: [MetaSummary]
+        var pendingKeys: Set<String>
+    }
+
+    private var storageKey: String { "\(Self.storagePrefix)\(profileID)" }
+
+    /// v1 stored one library for every profile; seed the primary profile
+    /// with it so offline use keeps working until the first sync.
+    private func migrateLegacyStorage() {
+        guard let data = defaults.data(forKey: Self.legacyKey) else { return }
+        if defaults.data(forKey: "\(Self.storagePrefix)1") == nil,
+           let legacy = try? JSONDecoder().decode([MetaSummary].self, from: data),
+           let encoded = try? JSONEncoder().encode(Persisted(items: legacy, pendingKeys: [])) {
+            defaults.set(encoded, forKey: "\(Self.storagePrefix)1")
+        }
+        defaults.removeObject(forKey: Self.legacyKey)
+    }
+
     private func load() {
-        guard let data = defaults.data(forKey: key),
-              let decoded = try? JSONDecoder().decode([MetaSummary].self, from: data) else { return }
-        items = decoded
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode(Persisted.self, from: data) else {
+            items = []
+            pendingKeys = []
+            return
+        }
+        items = decoded.items
+        pendingKeys = decoded.pendingKeys
     }
 
     private func save() {
-        guard let data = try? JSONEncoder().encode(items) else { return }
-        defaults.set(data, forKey: key)
+        guard let data = try? JSONEncoder().encode(Persisted(items: items, pendingKeys: pendingKeys)) else { return }
+        defaults.set(data, forKey: storageKey)
     }
 }
 

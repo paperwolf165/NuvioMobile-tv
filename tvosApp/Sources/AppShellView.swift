@@ -97,6 +97,12 @@ struct AppShellView: View {
             profileGatewayCover
         }
         .task(id: authStore.signedInEmail) { await synchronizeAccount() }
+        .onChange(of: profileStore.activeProfileID) { _, profileID in
+            // Library is stored per profile; Home's prelude covers progress
+            // and watched items for the newly selected profile.
+            guard authStore.session != nil else { return }
+            Task { await libraryStore.syncFromAccount(auth: authStore, profileID: profileID) }
+        }
         .task(id: deepLinkStore.pending) {
             guard let deepLink = deepLinkStore.pending else { return }
             await route(deepLink)

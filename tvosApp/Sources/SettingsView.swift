@@ -9,6 +9,7 @@ struct SettingsView: View {
     @EnvironmentObject private var profiles: TVProfileStore
     @EnvironmentObject private var homePreferences: HomePreferencesStore
     @EnvironmentObject private var watchProgress: WatchProgressStore
+    @EnvironmentObject private var watchedItems: WatchedItemsStore
     @EnvironmentObject private var collections: CollectionStore
     @EnvironmentObject private var home: HomeStore
     @StateObject private var paritySettings = NuvioSettingsStore()
@@ -115,6 +116,7 @@ struct SettingsView: View {
         addons.clearForLogout()
         library.clearForLogout()
         watchProgress.clearForLogout()
+        watchedItems.clearForLogout()
         collections.clearForLogout()
         home.clearForLogout()
         profiles.clear()

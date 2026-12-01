@@ -6,6 +6,7 @@ struct DetailsView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var addonStore: AddonStore
     @EnvironmentObject private var watchProgress: WatchProgressStore
+    @EnvironmentObject private var watchedItems: WatchedItemsStore
     @EnvironmentObject private var deepLinkStore: NuvioDeepLinkStore
     @Environment(\.nuvioTheme) private var theme
     @State private var similarItems: [MetaSummary] = []
@@ -110,18 +111,130 @@ struct DetailsView: View {
 
     private var heroActions: [DetailsHeroActionModel] {
         let isSaved = library.contains(summary.id)
-        return [
+        var actions = [
             DetailsHeroActionModel(
                 id: "library",
                 title: isSaved ? "Remove from Library" : "Add to Library",
                 systemImage: isSaved ? "heart.slash.fill" : "heart.fill"
             ),
         ]
+        guard let detail else { return actions }
+        if detail.type.lowercased() == "movie" {
+            let watched = isMovieWatched(detail)
+            actions.append(DetailsHeroActionModel(
+                id: "watched",
+                title: watched ? "Mark Unwatched" : "Mark Watched",
+                systemImage: watched ? "eye.slash" : "checkmark.circle"
+            ))
+        } else {
+            if let video = selectedVideo, let season = video.season, let episode = video.episode {
+                let watched = watchedEpisodeIDs(detail).contains(video.id)
+                actions.append(DetailsHeroActionModel(
+                    id: "watched.episode",
+                    title: watched ? "Mark S\(season)E\(episode) Unwatched" : "Mark S\(season)E\(episode) Watched",
+                    systemImage: watched ? "eye.slash" : "checkmark.circle"
+                ))
+            }
+            let season = selectedSeason ?? selectedVideo?.season
+            if let season {
+                let seasonVideos = episodeVideos(detail, season: season)
+                let watchedIDs = watchedEpisodeIDs(detail)
+                let allWatched = !seasonVideos.isEmpty && seasonVideos.allSatisfy { watchedIDs.contains($0.id) }
+                actions.append(DetailsHeroActionModel(
+                    id: "watched.season",
+                    title: allWatched ? "Mark Season \(season) Unwatched" : "Mark Season \(season) Watched",
+                    systemImage: allWatched ? "eye.slash" : "checkmark.circle.badge.checkmark"
+                ))
+            }
+        }
+        return actions
     }
 
     private func performAction(_ action: DetailsHeroActionModel) {
-        guard action.id == "library" else { return }
-        library.toggle(detail?.summary ?? summary)
+        switch action.id {
+        case "library":
+            library.toggle(detail?.summary ?? summary)
+        case "watched":
+            guard let detail else { return }
+            setWatched(!isMovieWatched(detail), detail: detail, videos: [])
+        case "watched.episode":
+            guard let detail, let video = selectedVideo else { return }
+            setWatched(!watchedEpisodeIDs(detail).contains(video.id), detail: detail, videos: [video])
+        case "watched.season":
+            guard let detail, let season = selectedSeason ?? selectedVideo?.season else { return }
+            let videos = episodeVideos(detail, season: season)
+            let watchedIDs = watchedEpisodeIDs(detail)
+            let allWatched = !videos.isEmpty && videos.allSatisfy { watchedIDs.contains($0.id) }
+            setWatched(!allWatched, detail: detail, videos: videos)
+        default:
+            break
+        }
+    }
+
+    // MARK: Watched state
+
+    private func isMovieWatched(_ detail: MetaDetail) -> Bool {
+        watchedItems.isWatched(contentID: detail.id)
+            || watchProgress.records(contentID: detail.id).contains(where: \.isCompleted)
+    }
+
+    /// Episode video IDs watched either explicitly (`watched_items`) or by
+    /// finishing playback (progress >= 90%).
+    private func watchedEpisodeIDs(_ detail: MetaDetail) -> Set<String> {
+        let explicit = watchedItems.watchedEpisodes(contentID: detail.id)
+        var ids = Set(watchProgress.records(contentID: detail.id).filter(\.isCompleted).map(\.videoID))
+        for video in detail.videos {
+            guard let season = video.season, let episode = video.episode else { continue }
+            if explicit.contains(WatchedItemKey(contentID: detail.id, season: season, episode: episode)) {
+                ids.insert(video.id)
+            }
+        }
+        return ids
+    }
+
+    private func episodeVideos(_ detail: MetaDetail, season: Int) -> [StremioVideo] {
+        detail.videos.filter { $0.season == season && $0.episode != nil }
+    }
+
+    /// Marking watched writes `watched_items`; marking unwatched also clears
+    /// finished progress rows, otherwise the 90% rule keeps it watched.
+    private func setWatched(_ watched: Bool, detail: MetaDetail, videos: [StremioVideo]) {
+        if videos.isEmpty {
+            if watched {
+                watchedItems.markWatched(contentID: detail.id, contentType: detail.type, title: detail.name)
+            } else {
+                watchedItems.unmarkWatched(contentID: detail.id)
+                clearFinishedProgress(detail: detail, videoIDs: nil)
+            }
+            return
+        }
+        let now = Int64(Date().timeIntervalSince1970 * 1_000)
+        if watched {
+            watchedItems.markWatched(videos.compactMap { video in
+                guard let season = video.season, let episode = video.episode else { return nil }
+                return SyncWatchedItem(
+                    contentID: detail.id,
+                    contentType: detail.type,
+                    title: detail.name,
+                    season: season,
+                    episode: episode,
+                    watchedAt: now
+                )
+            })
+        } else {
+            watchedItems.unmarkWatched(videos.compactMap { video in
+                guard let season = video.season, let episode = video.episode else { return nil }
+                return WatchedItemKey(contentID: detail.id, season: season, episode: episode)
+            })
+            clearFinishedProgress(detail: detail, videoIDs: Set(videos.map(\.id)))
+        }
+    }
+
+    private func clearFinishedProgress(detail: MetaDetail, videoIDs: Set<String>?) {
+        let keys = watchProgress.records(contentID: detail.id)
+            .filter { $0.isCompleted && (videoIDs?.contains($0.videoID) ?? true) }
+            .map(\.progressKey)
+        watchProgress.remove(progressKeys: keys)
     }
 
     /// Builds the parity presentation from the loaded detail and the watch
@@ -135,7 +248,7 @@ struct DetailsView: View {
         }
         return DetailsPresentation(
             meta: detail,
-            watchedEpisodeIDs: Set(records.filter(\.isCompleted).map(\.videoID)),
+            watchedEpisodeIDs: watchedEpisodeIDs(detail),
             completedEpisodeIDs: Set(records.filter(\.isCompleted).map(\.videoID)),
             progressByEpisodeID: progressByEpisode,
             similar: similarItems

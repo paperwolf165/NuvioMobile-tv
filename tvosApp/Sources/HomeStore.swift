@@ -9,6 +9,7 @@ final class HomeStore: ObservableObject {
     private let accountService: NuvioAccountService
     private let preferences: HomePreferencesStore
     private let progress: WatchProgressStore
+    private let watched: WatchedItemsStore
     private let collections: CollectionStore
     private var cachedSections: [String: HomeCatalogSection] = [:]
     private var activeOrder: [HomeCatalogDefinition] = []
@@ -25,6 +26,7 @@ final class HomeStore: ObservableObject {
         accountService: NuvioAccountService = NuvioAccountService(),
         preferences: HomePreferencesStore,
         progress: WatchProgressStore,
+        watched: WatchedItemsStore,
         collections: CollectionStore,
         repository: CatalogRepository? = nil
     ) {
@@ -33,6 +35,7 @@ final class HomeStore: ObservableObject {
         self.accountService = accountService
         self.preferences = preferences
         self.progress = progress
+        self.watched = watched
         self.collections = collections
     }
 
@@ -165,7 +168,7 @@ final class HomeStore: ObservableObject {
             progress.records
                 .filter(\.isCompleted)
                 .map { "\($0.contentType.lowercased()):\($0.contentID)" }
-        )
+        ).union(watched.watchedContentKeys)
         next.loadingSectionIDs = loadingSectionIDs
         if next != snapshot { snapshot = next }
         if !loading {
@@ -194,9 +197,10 @@ final class HomeStore: ObservableObject {
         preludeTask = Task { [weak self] in
             guard let self else { return }
             async let progressSync: Void = progress.sync(auth: auth, profileID: profileID)
+            async let watchedSync: Void = watched.sync(auth: auth, profileID: profileID)
             async let collectionSync: Void = collections.sync(auth: auth, profileID: profileID)
             async let settingsSync: Void = syncPreferences(auth: auth, profileID: profileID)
-            _ = await (progressSync, collectionSync, settingsSync)
+            _ = await (progressSync, watchedSync, collectionSync, settingsSync)
             guard !Task.isCancelled,
                   preludeGeneration == taskGeneration,
                   preludeProfileID == profileID

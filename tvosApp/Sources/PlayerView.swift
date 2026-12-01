@@ -69,6 +69,7 @@ struct PlayerView: View {
     @EnvironmentObject var addonStore: AddonStore
     @EnvironmentObject private var deepLinkStore: NuvioDeepLinkStore
     @EnvironmentObject private var syncedProgress: WatchProgressStore
+    @EnvironmentObject private var watchedItems: WatchedItemsStore
     @Environment(\.scenePhase) private var scenePhase
     @StateObject  var session = MPVPlaybackSession()
     @StateObject  var controls = PlayerControlsVisibility()
@@ -395,5 +396,27 @@ struct PlayerView: View {
             positionSeconds: session.position,
             durationSeconds: session.duration
         )
+        markWatchedIfFinished()
+    }
+
+    /// Same 90% rule as `WatchProgressRecord.isCompleted` and Android TV:
+    /// finishing a movie or episode writes an explicit watched item so other
+    /// devices see it even after progress rows are pruned.
+    private func markWatchedIfFinished() {
+        guard session.duration > 0, session.position / session.duration >= 0.90 else { return }
+        let contentID = route.summary.id
+        if let season = route.seasonNumber, let episode = route.episodeNumber {
+            guard !watchedItems.isWatched(contentID: contentID, season: season, episode: episode) else { return }
+            watchedItems.markWatched(
+                contentID: contentID,
+                contentType: route.summary.type,
+                title: route.summary.name,
+                season: season,
+                episode: episode
+            )
+        } else {
+            guard !watchedItems.isWatched(contentID: contentID) else { return }
+            watchedItems.markWatched(contentID: contentID, contentType: route.summary.type, title: route.summary.name)
+        }
     }
 }

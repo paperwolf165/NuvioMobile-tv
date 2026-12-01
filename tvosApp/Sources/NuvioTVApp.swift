@@ -9,6 +9,7 @@ struct NuvioTVApp: App {
     @StateObject private var profileStore: TVProfileStore
     @StateObject private var homePreferences: HomePreferencesStore
     @StateObject private var watchProgressStore: WatchProgressStore
+    @StateObject private var watchedItemsStore: WatchedItemsStore
     @StateObject private var collectionStore: CollectionStore
     @StateObject private var homeStore: HomeStore
     @StateObject private var deepLinkStore = NuvioDeepLinkStore()
@@ -23,6 +24,7 @@ struct NuvioTVApp: App {
         }
         let preferences = HomePreferencesStore()
         let progress = WatchProgressStore()
+        let watched = WatchedItemsStore()
         let collections = CollectionStore()
         _authStore = StateObject(wrappedValue: AuthStore())
         _addonStore = StateObject(wrappedValue: AddonStore())
@@ -31,10 +33,12 @@ struct NuvioTVApp: App {
         _profileStore = StateObject(wrappedValue: TVProfileStore())
         _homePreferences = StateObject(wrappedValue: preferences)
         _watchProgressStore = StateObject(wrappedValue: progress)
+        _watchedItemsStore = StateObject(wrappedValue: watched)
         _collectionStore = StateObject(wrappedValue: collections)
         _homeStore = StateObject(wrappedValue: HomeStore(
             preferences: preferences,
             progress: progress,
+            watched: watched,
             collections: collections
         ))
     }
@@ -49,6 +53,7 @@ struct NuvioTVApp: App {
                 .environmentObject(profileStore)
                 .environmentObject(homePreferences)
                 .environmentObject(watchProgressStore)
+                .environmentObject(watchedItemsStore)
                 .environmentObject(collectionStore)
                 .environmentObject(homeStore)
                 .environmentObject(deepLinkStore)
