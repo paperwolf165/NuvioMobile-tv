@@ -65,10 +65,33 @@ struct CollectionDetailView: View {
     }
 
     private func loadSelectedFolder() async {
-        let descriptors = selectedFolder.map {
+        let folder = selectedFolder
+        let descriptors = folder.map {
             collections.descriptors(for: $0, addons: addons.homeAddons)
         } ?? []
-        await store.select(folder: selectedFolder, descriptors: descriptors)
+        let sources = folder?.sources ?? []
+        let tmdbSources = sources.filter { $0.provider.lowercased() == "tmdb" }
+        await store.select(
+            folder: folder,
+            descriptors: descriptors,
+            tmdbSources: tmdbSources,
+            unresolvedMessage: unresolvedMessage(for: sources, resolved: descriptors.count)
+        )
+    }
+
+    /// Says why sources could not be shown instead of a generic message.
+    private func unresolvedMessage(for sources: [TVCollectionSource], resolved: Int) -> String? {
+        let addonSources = sources.filter { $0.provider.lowercased() == "addon" }
+        let missing = Set(addonSources.compactMap(\.addonId)).filter { id in
+            !addons.homeAddons.contains { $0.manifest.id == id }
+        }
+        if !missing.isEmpty {
+            return "Install the addon\(missing.count == 1 ? "" : "s") this folder uses: \(missing.sorted().joined(separator: ", "))"
+        }
+        if sources.contains(where: { $0.provider.lowercased() == "trakt" }) && resolved == 0 {
+            return "Trakt list folders are not supported on Apple TV yet."
+        }
+        return nil
     }
 }
 

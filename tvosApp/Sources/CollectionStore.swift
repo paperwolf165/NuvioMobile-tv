@@ -7,6 +7,10 @@ final class CollectionStore: ObservableObject {
 
     private let accountService: NuvioAccountService
     private let repository: CatalogRepository
+    /// The collections exactly as pulled. Pushes merge edits into this so
+    /// fields the Apple TV does not model (TMDB filters, view mode, emoji,
+    /// hero options...) survive and Android TV keeps them.
+    private var pulledJSON: Data?
 
     init(
         accountService: NuvioAccountService = NuvioAccountService(),
@@ -24,10 +28,9 @@ final class CollectionStore: ObservableObject {
         AppLog.sync.notice("collections.start profile=\(profileID)")
         do {
             let token = try await auth.validAccessToken()
-            collections = try await accountService.collections(
-                accessToken: token,
-                profileID: profileID
-            ).sorted { first, second in
+            let snapshot = try await accountService.collectionsSnapshot(accessToken: token, profileID: profileID)
+            pulledJSON = snapshot.raw
+            collections = snapshot.collections.sorted { first, second in
                 if first.pinToTop != second.pinToTop { return first.pinToTop }
                 return first.title.localizedCaseInsensitiveCompare(second.title) == .orderedAscending
             }
@@ -55,7 +58,12 @@ final class CollectionStore: ObservableObject {
         guard auth.session != nil else { return }
         do {
             let token = try await auth.validAccessToken()
-            try await accountService.pushCollections(updated, profileID: profileID, accessToken: token)
+            try await accountService.pushCollections(
+                updated,
+                preserving: pulledJSON,
+                profileID: profileID,
+                accessToken: token
+            )
             collections = updated.sorted {
                 if $0.pinToTop != $1.pinToTop { return $0.pinToTop }
                 return $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending

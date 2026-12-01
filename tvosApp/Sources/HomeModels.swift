@@ -192,10 +192,12 @@ struct TVCollectionSource: Decodable, Equatable, Hashable {
     let mediaType: String?
     let sortBy: String?
     let sortHow: String?
+    /// TMDB discover filters (Android `SerializableTmdbFilters`).
+    var filters: TMDBCollectionFilters? = nil
 
     private enum CodingKeys: String, CodingKey {
         case provider, addonId, type, catalogId, genre, title, tmdbSourceType
-        case tmdbId, traktListId, mediaType, sortBy, sortHow
+        case tmdbId, traktListId, mediaType, sortBy, sortHow, filters
     }
 
     init(from decoder: Decoder) throws {
@@ -212,6 +214,7 @@ struct TVCollectionSource: Decodable, Equatable, Hashable {
         mediaType = try values.decodeIfPresent(String.self, forKey: .mediaType)
         sortBy = try values.decodeIfPresent(String.self, forKey: .sortBy)
         sortHow = try values.decodeIfPresent(String.self, forKey: .sortHow)
+        filters = try? values.decodeIfPresent(TMDBCollectionFilters.self, forKey: .filters)
     }
 
     init(

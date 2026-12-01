@@ -28,7 +28,16 @@ actor DetailsRepository {
         }
         if let task = inFlight[key] { return try await task.value }
         let task = Task<MetaDetail, Error> { [service] in
-            try await service.details(type: summary.type, id: summary.id, baseURL: baseURL)
+            // TMDB collection items carry tmdb:<id>; Cinemeta and the stream
+            // addons expect IMDb ids, so map it first (Android resolves
+            // TMDB ids through its own metadata layer).
+            if summary.id.hasPrefix("tmdb:"), summary.metadataBaseURL == nil {
+                let tmdbID = String(summary.id.dropFirst("tmdb:".count))
+                if let imdb = try await TMDBCollectionService().imdbID(tmdbID: tmdbID, type: summary.type) {
+                    return try await service.details(type: summary.type, id: imdb, baseURL: baseURL)
+                }
+            }
+            return try await service.details(type: summary.type, id: summary.id, baseURL: baseURL)
         }
         inFlight[key] = task
         defer { inFlight[key] = nil }

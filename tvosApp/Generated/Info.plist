@@ -40,6 +40,8 @@
 	</dict>
 	<key>NuvioMDBListClientID</key>
 	<string>$(NUVIO_MDBLIST_CLIENT_ID)</string>
+	<key>NuvioTMDBApiKey</key>
+	<string>$(NUVIO_TMDB_API_KEY)</string>
 	<key>NuvioTraktClientID</key>
 	<string>$(NUVIO_TRAKT_CLIENT_ID)</string>
 	<key>NuvioTraktClientSecret</key>

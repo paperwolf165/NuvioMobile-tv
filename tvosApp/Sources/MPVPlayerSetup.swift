@@ -24,7 +24,7 @@ extension MPVPlayerController {
             return
         }
 #if DEBUG
-        mpv_request_log_messages(mpv, "v")
+        mpv_request_log_messages(mpv, ProcessInfo.processInfo.arguments.contains("-audit-mpv-log") ? "v" : "warn")
 #else
         mpv_request_log_messages(mpv, "warn")
 #endif

@@ -8,49 +8,92 @@ extension NuvioAccountService {
     /// given list, serializing to the same camelCase shape the pull decodes.
     func pushCollections(
         _ collections: [TVCollection],
+        preserving pulledJSON: Data? = nil,
         profileID: Int,
         accessToken: String
     ) async throws {
+        let pulled = pulledJSON.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] } ?? []
+        let pulledByID = Dictionary(
+            pulled.compactMap { item -> (String, [String: Any])? in
+                guard let id = item["id"] as? String else { return nil }
+                return (id, item)
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
         try await requestVoid(
             path: "/rest/v1/rpc/sync_push_collections",
             jsonBody: [
                 "p_profile_id": profileID,
-                "p_collections_json": collections.map(Self.collectionJSON),
+                "p_collections_json": collections.map { Self.collectionJSON($0, base: pulledByID[$0.id] ?? [:]) },
                 "p_origin_client_id": TVSyncClientIdentity.current(),
             ],
             accessToken: accessToken
         )
     }
 
-    private static func collectionJSON(_ collection: TVCollection) -> [String: Any] {
-        var json: [String: Any] = [
-            "id": collection.id,
-            "title": collection.title,
-            "pinToTop": collection.pinToTop,
-            "folders": collection.folders.map(folderJSON),
-        ]
+    /// Starts from the pulled JSON for this collection (if any) and only
+    /// overwrites the fields the Apple TV edits.
+    private static func collectionJSON(_ collection: TVCollection, base: [String: Any]) -> [String: Any] {
+        var json = base
+        json["id"] = collection.id
+        json["title"] = collection.title
+        json["pinToTop"] = collection.pinToTop
+        let baseFolders = (base["folders"] as? [[String: Any]]) ?? []
+        let baseFoldersByID = Dictionary(
+            baseFolders.compactMap { folder -> (String, [String: Any])? in
+                guard let id = folder["id"] as? String else { return nil }
+                return (id, folder)
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
+        json["folders"] = collection.folders.map { folderJSON($0, base: baseFoldersByID[$0.id] ?? [:]) }
         if let backdrop = collection.backdropImageUrl {
             json["backdropImageUrl"] = backdrop
         }
         return json
     }
 
-    private static func folderJSON(_ folder: TVCollectionFolder) -> [String: Any] {
-        var json: [String: Any] = [
-            "id": folder.id,
-            "title": folder.title,
-            "tileShape": folder.tileShape,
-            "hideTitle": folder.hideTitle,
-            "sources": folder.sources.map(sourceJSON),
-        ]
+    private static func folderJSON(_ folder: TVCollectionFolder, base: [String: Any]) -> [String: Any] {
+        var json = base
+        json["id"] = folder.id
+        json["title"] = folder.title
+        json["tileShape"] = folder.tileShape
+        json["hideTitle"] = folder.hideTitle
+        let baseSources = (base["sources"] as? [[String: Any]]) ?? (base["catalogSources"] as? [[String: Any]]) ?? []
+        json["sources"] = folder.sources.map { source in
+            // Keep the pulled entry (filters and any newer fields) for a
+            // source that is still the same source.
+            let match = baseSources.first { sameSource($0, source) } ?? [:]
+            return sourceJSON(source, base: match)
+        }
+        json["catalogSources"] = nil
         if let cover = folder.coverImageUrl {
             json["coverImageUrl"] = cover
         }
         return json
     }
 
-    private static func sourceJSON(_ source: TVCollectionSource) -> [String: Any] {
-        var json: [String: Any] = ["provider": source.provider]
+    private static func sameSource(_ raw: [String: Any], _ source: TVCollectionSource) -> Bool {
+        let provider = ((raw["provider"] as? String) ?? "addon").lowercased()
+        guard provider == source.provider.lowercased() else { return false }
+        switch provider {
+        case "tmdb":
+            return (raw["tmdbSourceType"] as? String) == source.tmdbSourceType
+                && (raw["tmdbId"] as? NSNumber)?.intValue == source.tmdbId
+                && (raw["title"] as? String) == source.title
+        case "trakt":
+            return (raw["traktListId"] as? NSNumber)?.int64Value == source.traktListId
+        default:
+            return (raw["addonId"] as? String) == source.addonId
+                && (raw["type"] as? String) == source.type
+                && (raw["catalogId"] as? String) == source.catalogId
+                && (raw["genre"] as? String) == source.genre
+        }
+    }
+
+    private static func sourceJSON(_ source: TVCollectionSource, base: [String: Any]) -> [String: Any] {
+        var json = base
+        json["provider"] = source.provider
         json["addonId"] = source.addonId as Any?
         json["type"] = source.type as Any?
         json["catalogId"] = source.catalogId as Any?
@@ -62,7 +105,32 @@ extension NuvioAccountService {
         json["mediaType"] = source.mediaType as Any?
         json["sortBy"] = source.sortBy as Any?
         json["sortHow"] = source.sortHow as Any?
+        // `as Any?` stores NSNull for nil, which would erase a pulled value
+        // the Apple TV never had; drop explicit nulls the base did not have.
+        for (key, value) in json where value is NSNull && base[key] != nil {
+            json[key] = base[key]
+        }
         return json
+    }
+}
+
+extension NuvioAccountService {
+    /// Pulls collections plus their exact JSON so pushes can preserve it.
+    func collectionsSnapshot(accessToken: String, profileID: Int) async throws -> (collections: [TVCollection], raw: Data?) {
+        var request = URLRequest(url: endpointURL(path: "/rest/v1/rpc/sync_pull_collections"))
+        request.httpMethod = "POST"
+        addHeaders(to: &request, accessToken: accessToken)
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["p_profile_id": profileID])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw AccountServiceError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            throw AccountServiceError.http(status: http.statusCode, message: nil)
+        }
+        let rows = try JSONDecoder().decode([CollectionSyncBlob].self, from: data)
+        let rawRows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+        let rawCollections = rawRows?.first?["collections_json"]
+        let raw = rawCollections.flatMap { try? JSONSerialization.data(withJSONObject: $0) }
+        return (rows.first?.collections ?? [], raw)
     }
 }
 

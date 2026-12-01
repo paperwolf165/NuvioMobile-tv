@@ -10,5 +10,6 @@ TVOS_UI_TEST_BUNDLE_IDENTIFIER = com.nuvio.app.tvos.dev.uitests
 NUVIO_TRAKT_CLIENT_ID =
 NUVIO_TRAKT_CLIENT_SECRET =
 NUVIO_MDBLIST_CLIENT_ID =
+NUVIO_TMDB_API_KEY =
 
 #include? "Secrets.xcconfig"

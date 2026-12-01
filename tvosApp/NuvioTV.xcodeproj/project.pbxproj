@@ -48,6 +48,7 @@
 		2F9FFDD1291DD4FCEE335AA3 /* NuvioTopShelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 1299CF09F4B54B1BB82CFC41 /* NuvioTopShelf.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		31BF5E7F4AC54B0AF6ED4CEF /* SettingsAudioTree.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80CE83DB71CEA5851B408E49 /* SettingsAudioTree.swift */; };
 		33486A7E50D7E7C706DBE48B /* HomeModeSharedViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6E1356C3A003DD64FA84F6C /* HomeModeSharedViews.swift */; };
+		36FED4D611DE17EDFE39D4CA /* TMDBCollectionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24A7FBBFAC97C8527CC4CD9B /* TMDBCollectionService.swift */; };
 		381E475EAD08398945212FF1 /* PlayerStreamInfoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BFB2FFB050829BA4190D9FE /* PlayerStreamInfoData.swift */; };
 		38564F4F3AD78E0D7A3B774C /* CollectionPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00C04870AB4D58B5EAC63A5C /* CollectionPresentation.swift */; };
 		3C1809CEA5E3EE6017331BB4 /* SearchPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED1395A520E304CBE6DAD42 /* SearchPresentation.swift */; };
@@ -299,6 +300,7 @@
 		20133388884CF826EA48C59A /* SubtitleStyleSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleStyleSettingsStore.swift; sourceTree = "<group>"; };
 		220700D114A3D8B2826F8888 /* ProfileSettingsSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileSettingsSync.swift; sourceTree = "<group>"; };
 		238B098FBF9C011FD0EFFED9 /* CollectionEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionEditorView.swift; sourceTree = "<group>"; };
+		24A7FBBFAC97C8527CC4CD9B /* TMDBCollectionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMDBCollectionService.swift; sourceTree = "<group>"; };
 		265FF2D465143500DAE7FFF9 /* StreamSidePanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamSidePanelView.swift; sourceTree = "<group>"; };
 		2787A9491314EAC71FC2AC20 /* SettingsLanguageCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsLanguageCatalog.swift; sourceTree = "<group>"; };
 		2916A1FD00A3813B95964C14 /* NextEpisodeAutoplayController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextEpisodeAutoplayController.swift; sourceTree = "<group>"; };
@@ -518,6 +520,7 @@
 				2946CE8C7E275A411AD91608 /* CollectionFolderEditorSection.swift */,
 				4A241ACEFE6FFD72C56D7FB1 /* CollectionFolderRail.swift */,
 				00C04870AB4D58B5EAC63A5C /* CollectionPresentation.swift */,
+				24A7FBBFAC97C8527CC4CD9B /* TMDBCollectionService.swift */,
 			);
 			path = Collections;
 			sourceTree = "<group>";
@@ -1294,6 +1297,7 @@
 				B19261BEC7D5E4EE0E3B2D88 /* SubtitleTimingDialog.swift in Sources */,
 				3D3633D32572428E85E5EFB5 /* SubtitleTimingModels.swift in Sources */,
 				A6EE7A696D6986DF0B70A196 /* SyncDeltaState.swift in Sources */,
+				36FED4D611DE17EDFE39D4CA /* TMDBCollectionService.swift in Sources */,
 				824E002FC5327DD5BD5167F7 /* TVAudioSessionCoordinator.swift in Sources */,
 				ABB53549A923F9D74484E51B /* TVNowPlayingController.swift in Sources */,
 				8FA2E75DF748C5B380FE0664 /* TVPlaybackCapabilities.swift in Sources */,

@@ -49,6 +49,7 @@ targets:
         NuvioTraktClientID: "$(NUVIO_TRAKT_CLIENT_ID)"
         NuvioTraktClientSecret: "$(NUVIO_TRAKT_CLIENT_SECRET)"
         NuvioMDBListClientID: "$(NUVIO_MDBLIST_CLIENT_ID)"
+        NuvioTMDBApiKey: "$(NUVIO_TMDB_API_KEY)"
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         CFBundleURLTypes:
