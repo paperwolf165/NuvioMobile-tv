@@ -92,7 +92,7 @@ struct StremioService {
                 return try await Self.decode(T.self, from: data)
             } catch {
                 let detail = Self.decodeFailureDetail(error)
-                AppLog.provider.error("Provider decode failed host=\(url.host ?? "unknown", privacy: .public) path=\(url.path, privacy: .public) type=\(String(describing: T.self), privacy: .public) detail=\(detail, privacy: .public) bytes=\(data.count)")
+                AppLog.provider.error("Provider decode failed host=\(url.host ?? "unknown", privacy: .public) path=\(url.path, privacy: .private) type=\(String(describing: T.self), privacy: .public) detail=\(detail, privacy: .public) bytes=\(data.count)")
                 throw StremioServiceError.invalidPayload
             }
         } catch is CancellationError {

@@ -177,6 +177,14 @@ final class MPVPlayerController: UIViewController {
     }
 
     func addExternalSubtitle(url: String, title: String, language: String) {
+        // Subtitle URLs come from add-ons. Only hand mpv network URLs so an
+        // add-on cannot point it at file://, edl://, lavf:// or other local
+        // and meta protocols.
+        guard let scheme = URL(string: url)?.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else {
+            AppLog.playback.warning("Rejected external subtitle with unsupported scheme")
+            return
+        }
         command("sub-add", url, "cached", title, language)
         guard let mpv else { return }
         setOption(mpv, "sub-visibility", "yes")

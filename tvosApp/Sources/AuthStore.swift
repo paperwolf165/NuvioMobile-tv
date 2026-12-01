@@ -59,7 +59,7 @@ final class AuthStore: ObservableObject {
         pollingTask?.cancel()
         clearQR()
         await perform(showSpinner: qrSession == nil) {
-            let nonce = randomNonce()
+            let nonce = try randomNonce()
             self.nonce = nonce
             let result = try await service.startTVLogin(nonce: nonce, deviceName: "Apple TV")
             qrSession = result
@@ -230,9 +230,13 @@ final class AuthStore: ObservableObject {
         message = nil
     }
 
-    private func randomNonce() -> String {
+    private func randomNonce() throws -> String {
         var bytes = [UInt8](repeating: 0, count: 24)
-        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        // An all-zero nonce would let anyone who sees the login code poll
+        // and exchange it, so fail the sign-in rather than continue.
+        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
+            throw AuthError.invalidResponse
+        }
         return Data(bytes).base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
