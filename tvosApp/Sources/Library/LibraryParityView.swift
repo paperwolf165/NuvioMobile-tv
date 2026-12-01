@@ -48,6 +48,16 @@ struct LibraryParityView: View {
                             selection: sortSelection
                         )
                     }
+                    if !presentation.listChoices.isEmpty {
+                        LibraryFilterRow(
+                            title: "List",
+                            choices: presentation.listChoices,
+                            selection: Binding(
+                                get: { presentation.selectedListKey ?? presentation.listChoices.first?.id ?? "" },
+                                set: { presentation.selectedListKey = $0 }
+                            )
+                        )
+                    }
                     searchField
 
                     if let empty = presentation.emptyState {
@@ -86,7 +96,7 @@ struct LibraryParityView: View {
     // MARK: Row choices and bindings
 
     private var viewModeChoices: [LibraryFilterChoice] {
-        LibraryViewMode.allCases.map {
+        presentation.availableViewModes.map {
             LibraryFilterChoice(id: $0.rawValue, label: $0.label)
         }
     }

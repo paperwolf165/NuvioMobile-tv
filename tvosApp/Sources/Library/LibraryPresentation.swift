@@ -22,6 +22,12 @@ struct LibraryPresentation: Equatable {
     /// Free-text filter applied locally over the already-loaded items.
     /// Never triggers a network request (Android: `cloudSearchQuery`).
     var query: String
+    /// Sources shown in the View row; tracker modes appear once connected.
+    var availableViewModes: [LibraryViewMode] = [.saved, .cloud]
+    /// Watchlist and personal lists of the selected tracker view mode.
+    var listChoices: [LibraryFilterChoice] = []
+    var selectedListKey: String?
+    var isLoadingList = false
     private(set) var sortSelectionVersion: Int
 
     init(
@@ -193,6 +199,13 @@ struct LibraryPresentation: Equatable {
                 viewMode: viewMode,
                 title: "Nothing here yet",
                 subtitle: "No playable cloud files match the current filters."
+            )
+        case .trakt, .mdblist:
+            return LibraryEmptyState(
+                kind: kind,
+                viewMode: viewMode,
+                title: isLoadingList ? "Loading list..." : "This list is empty",
+                subtitle: isLoadingList ? "" : "Items with an IMDb id from this list appear here."
             )
         }
     }

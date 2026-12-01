@@ -6,12 +6,16 @@ import Foundation
 enum LibraryViewMode: String, CaseIterable, Equatable, Sendable {
     case saved
     case cloud
+    case trakt
+    case mdblist
 
     /// Capsule label (`library_source_saved` / `library_source_cloud`).
     var label: String {
         switch self {
         case .saved: return "Saved"
         case .cloud: return "Cloud"
+        case .trakt: return "Trakt"
+        case .mdblist: return "MDBList"
         }
     }
 
@@ -20,6 +24,8 @@ enum LibraryViewMode: String, CaseIterable, Equatable, Sendable {
         switch self {
         case .saved: return "LOCAL"
         case .cloud: return "CLOUD"
+        case .trakt: return "TRAKT"
+        case .mdblist: return "MDBLIST"
         }
     }
 }

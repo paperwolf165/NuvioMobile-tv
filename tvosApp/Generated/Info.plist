@@ -38,5 +38,11 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>NuvioMDBListClientID</key>
+	<string>$(NUVIO_MDBLIST_CLIENT_ID)</string>
+	<key>NuvioTraktClientID</key>
+	<string>$(NUVIO_TRAKT_CLIENT_ID)</string>
+	<key>NuvioTraktClientSecret</key>
+	<string>$(NUVIO_TRAKT_CLIENT_SECRET)</string>
 </dict>
 </plist>

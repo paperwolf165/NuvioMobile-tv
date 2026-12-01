@@ -7,6 +7,7 @@ struct AppShellView: View {
     @EnvironmentObject private var libraryStore: LibraryStore
     @EnvironmentObject private var profileStore: TVProfileStore
     @EnvironmentObject private var deepLinkStore: NuvioDeepLinkStore
+    @EnvironmentObject private var trackerStore: TrackerStore
     @Environment(\.nuvioTheme) private var theme
     @State private var selection: AppSection
     @State private var path: [AppRoute] = []
@@ -98,6 +99,7 @@ struct AppShellView: View {
         }
         .task(id: authStore.signedInEmail) { await synchronizeAccount() }
         .onChange(of: profileStore.activeProfileID) { _, profileID in
+            trackerStore.selectProfile(profileID)
             // Library is stored per profile; Home's prelude covers progress
             // and watched items for the newly selected profile.
             guard authStore.session != nil else { return }
@@ -145,6 +147,7 @@ struct AppShellView: View {
         }
         await profileStore.sync(auth: authStore)
         let profileID = profileStore.activeProfileID
+        trackerStore.selectProfile(profileID)
         let addonProfileID = profileStore.activeProfile?.usesPrimaryAddons == true ? 1 : profileID
         async let addons: Void = addonStore.syncFromAccount(auth: authStore, profileID: addonProfileID)
         async let integrations: Void = integrationStore.syncFromAccount(auth: authStore)

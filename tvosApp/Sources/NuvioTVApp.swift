@@ -13,6 +13,7 @@ struct NuvioTVApp: App {
     @StateObject private var collectionStore: CollectionStore
     @StateObject private var homeStore: HomeStore
     @StateObject private var deepLinkStore = NuvioDeepLinkStore()
+    @StateObject private var trackerStore = TrackerStore()
 
     init() {
         if ProcessInfo.processInfo.arguments.contains("-ui-testing") {
@@ -57,6 +58,7 @@ struct NuvioTVApp: App {
                 .environmentObject(collectionStore)
                 .environmentObject(homeStore)
                 .environmentObject(deepLinkStore)
+                .environmentObject(trackerStore)
                 .nuvioThemeEnvironment()
                 .preferredColorScheme(.dark)
                 .onOpenURL(perform: deepLinkStore.receive)

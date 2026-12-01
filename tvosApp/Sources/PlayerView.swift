@@ -70,6 +70,8 @@ struct PlayerView: View {
     @EnvironmentObject private var deepLinkStore: NuvioDeepLinkStore
     @EnvironmentObject private var syncedProgress: WatchProgressStore
     @EnvironmentObject private var watchedItems: WatchedItemsStore
+    @EnvironmentObject private var trackers: TrackerStore
+    @State private var scrobbler: TrackingScrobbler?
     @Environment(\.scenePhase) private var scenePhase
     @StateObject  var session = MPVPlaybackSession()
     @StateObject  var controls = PlayerControlsVisibility()
@@ -200,6 +202,13 @@ struct PlayerView: View {
             }
 #endif
             session.updateActiveSourceName(route.initialSource?.name ?? route.sourceName)
+            scrobbler = TrackingScrobbler(
+                store: trackers,
+                contentID: route.summary.id,
+                contentType: route.summary.type,
+                season: route.seasonNumber,
+                episode: route.episodeNumber
+            )
             resumePosition = syncedProgress.resumablePosition(
                 videoID: route.videoID,
                 contentID: route.summary.id
@@ -223,12 +232,16 @@ struct PlayerView: View {
             session.onControlPress = nil
             controls.cancel()
             saveProgress()
+            scrobbler?.finished(position: session.position, duration: session.duration)
             nowPlaying?.invalidate()
             nowPlaying = nil
             session.stop()
         }
         .onChange(of: session.position) { _, position in
             syncNowPlaying(position: position)
+            if position > 0, !session.isPaused {
+                scrobbler?.playing(position: position, duration: session.duration)
+            }
             guard abs(position - lastSavedPosition) >= 10 else { return }
             saveProgress()
             lastSavedPosition = position
@@ -236,10 +249,16 @@ struct PlayerView: View {
         .onChange(of: session.isEnded) { _, ended in
             guard ended else { return }
             saveProgress()
+            scrobbler?.finished(position: session.duration, duration: session.duration)
             beginPostPlay()
             beginNextEpisodeAutoplayIfArmed()
         }
         .onChange(of: session.isPaused) { _, paused in
+            if paused {
+                scrobbler?.paused(position: session.position, duration: session.duration)
+            } else if session.position > 0 {
+                scrobbler?.playing(position: session.position, duration: session.duration)
+            }
             if isControlPanelPresented {
                 syncNowPlaying(position: session.position, force: true)
                 return

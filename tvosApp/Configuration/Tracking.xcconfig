@@ -1,0 +1,8 @@
+// Tracker OAuth credentials. Values come from the gitignored
+// Secrets.xcconfig next to this file (copy Secrets.example.xcconfig).
+// Left empty, Trakt and MDBList show "Not configured" in Settings.
+NUVIO_TRAKT_CLIENT_ID =
+NUVIO_TRAKT_CLIENT_SECRET =
+NUVIO_MDBLIST_CLIENT_ID =
+
+#include? "Secrets.xcconfig"

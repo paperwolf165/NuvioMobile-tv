@@ -10,6 +10,7 @@ struct SettingsView: View {
     @EnvironmentObject private var homePreferences: HomePreferencesStore
     @EnvironmentObject private var watchProgress: WatchProgressStore
     @EnvironmentObject private var watchedItems: WatchedItemsStore
+    @EnvironmentObject private var trackers: TrackerStore
     @EnvironmentObject private var collections: CollectionStore
     @EnvironmentObject private var home: HomeStore
     @StateObject private var paritySettings = NuvioSettingsStore()
@@ -52,6 +53,7 @@ struct SettingsView: View {
                     integrations: integrations,
                     focus: $focus
                 )
+                SettingsTrackingSection(trackers: trackers)
                 storageSection
             }
             .padding(48)
@@ -117,6 +119,7 @@ struct SettingsView: View {
         library.clearForLogout()
         watchProgress.clearForLogout()
         watchedItems.clearForLogout()
+        trackers.clearForLogout()
         collections.clearForLogout()
         home.clearForLogout()
         profiles.clear()
