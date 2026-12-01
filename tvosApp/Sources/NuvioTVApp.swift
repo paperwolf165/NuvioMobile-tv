@@ -14,6 +14,8 @@ struct NuvioTVApp: App {
     @StateObject private var homeStore: HomeStore
     @StateObject private var deepLinkStore = NuvioDeepLinkStore()
     @StateObject private var trackerStore = TrackerStore()
+    @StateObject private var deviceSessionStore = DeviceSessionStore()
+    @StateObject private var settingsSync = ProfileSettingsSync()
 
     init() {
         if ProcessInfo.processInfo.arguments.contains("-ui-testing") {
@@ -59,6 +61,8 @@ struct NuvioTVApp: App {
                 .environmentObject(homeStore)
                 .environmentObject(deepLinkStore)
                 .environmentObject(trackerStore)
+                .environmentObject(deviceSessionStore)
+                .environmentObject(settingsSync)
                 .nuvioThemeEnvironment()
                 .preferredColorScheme(.dark)
                 .onOpenURL(perform: deepLinkStore.receive)

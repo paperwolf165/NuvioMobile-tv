@@ -17,9 +17,24 @@ final class NuvioSettingsStore: ObservableObject {
     /// The key `CatalogView` reads for the live home layout switch.
     static let homeLayoutLiveKey = "nuvio.tv.home.layout.v1"
 
+    private var remoteObserver: NSObjectProtocol?
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         replayPersistedChanges()
+        // Settings pulled from the account (ProfileSettingsSync) land in the
+        // same persisted keys; replay them into the live state.
+        remoteObserver = NotificationCenter.default.addObserver(
+            forName: ProfileSettingsSync.didApplyRemote,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.replayPersistedChanges() }
+        }
+    }
+
+    deinit {
+        if let remoteObserver { NotificationCenter.default.removeObserver(remoteObserver) }
     }
 
     /// Applies a change from any parity settings row.

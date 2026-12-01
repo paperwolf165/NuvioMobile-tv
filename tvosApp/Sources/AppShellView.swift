@@ -8,6 +8,9 @@ struct AppShellView: View {
     @EnvironmentObject private var profileStore: TVProfileStore
     @EnvironmentObject private var deepLinkStore: NuvioDeepLinkStore
     @EnvironmentObject private var trackerStore: TrackerStore
+    @EnvironmentObject private var deviceSessions: DeviceSessionStore
+    @EnvironmentObject private var settingsSync: ProfileSettingsSync
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.nuvioTheme) private var theme
     @State private var selection: AppSection
     @State private var path: [AppRoute] = []
@@ -98,8 +101,16 @@ struct AppShellView: View {
             profileGatewayCover
         }
         .task(id: authStore.signedInEmail) { await synchronizeAccount() }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task {
+                await deviceSessions.register(auth: authStore)
+                await syncSettings(profileID: profileStore.activeProfileID)
+            }
+        }
         .onChange(of: profileStore.activeProfileID) { _, profileID in
             trackerStore.selectProfile(profileID)
+            Task { await syncSettings(profileID: profileID) }
             // Library is stored per profile; Home's prelude covers progress
             // and watched items for the newly selected profile.
             guard authStore.session != nil else { return }
@@ -145,6 +156,7 @@ struct AppShellView: View {
             await addonStore.refreshManifests()
             return
         }
+        await deviceSessions.register(auth: authStore, force: true)
         await profileStore.sync(auth: authStore)
         let profileID = profileStore.activeProfileID
         trackerStore.selectProfile(profileID)
@@ -153,10 +165,21 @@ struct AppShellView: View {
         async let integrations: Void = integrationStore.syncFromAccount(auth: authStore)
         async let library: Void = libraryStore.syncFromAccount(auth: authStore, profileID: profileID)
         _ = await (addons, integrations, library)
+        await syncSettings(profileID: profileID)
         if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-audit-route-") }) {
             // Suppress gateway popup during automated route audits
         } else if profileStore.profiles.count > 1 {
             showProfileGateway = true
+        }
+    }
+
+    /// Pulls/pushes the Android TV-shared settings. Skip intro also drives
+    /// the IntegrationStore the player reads, so mirror it there.
+    private func syncSettings(profileID: Int) async {
+        let changed = await settingsSync.sync(auth: authStore, profileID: profileID)
+        if changed.contains("playback.skipIntroButton") {
+            let enabled = UserDefaults.standard.string(forKey: "nuvio.tv.settings.v2.playback.skipIntroButton") == "t:1"
+            integrationStore.setSkipIntroEnabled(enabled)
         }
     }
 

@@ -11,6 +11,8 @@ struct SettingsView: View {
     @EnvironmentObject private var watchProgress: WatchProgressStore
     @EnvironmentObject private var watchedItems: WatchedItemsStore
     @EnvironmentObject private var trackers: TrackerStore
+    @EnvironmentObject private var deviceSessions: DeviceSessionStore
+    @EnvironmentObject private var settingsSync: ProfileSettingsSync
     @EnvironmentObject private var collections: CollectionStore
     @EnvironmentObject private var home: HomeStore
     @StateObject private var paritySettings = NuvioSettingsStore()
@@ -54,6 +56,7 @@ struct SettingsView: View {
                     focus: $focus
                 )
                 SettingsTrackingSection(trackers: trackers)
+                SettingsDevicesSection(auth: auth, devices: deviceSessions)
                 storageSection
             }
             .padding(48)
@@ -72,6 +75,7 @@ struct SettingsView: View {
     /// truth for the feature across both settings surfaces.
     private func handleChange(_ change: NuvioSettingsChange) {
         paritySettings.handle(change)
+        settingsSync.noteLocalChange(change)
         if change.settingID == "playback.skipIntroButton",
            case .toggle(let enabled) = change.value {
             integrations.setSkipIntroEnabled(enabled)
@@ -120,6 +124,8 @@ struct SettingsView: View {
         watchProgress.clearForLogout()
         watchedItems.clearForLogout()
         trackers.clearForLogout()
+        deviceSessions.clearForLogout()
+        settingsSync.clearForLogout()
         collections.clearForLogout()
         home.clearForLogout()
         profiles.clear()
