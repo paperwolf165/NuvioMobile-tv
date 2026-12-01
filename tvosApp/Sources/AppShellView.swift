@@ -54,6 +54,9 @@ struct AppShellView: View {
 #endif
         _selection = State(initialValue: initial)
         _path = State(initialValue: initialPath)
+#if DEBUG
+        _showProfileGateway = State(initialValue: ProcessInfo.processInfo.arguments.contains("-audit-gateway"))
+#endif
     }
 
     var body: some View {
@@ -110,7 +113,10 @@ struct AppShellView: View {
         }
         .onChange(of: profileStore.activeProfileID) { _, profileID in
             trackerStore.selectProfile(profileID)
-            Task { await syncSettings(profileID: profileID) }
+            Task {
+                await syncAddons(profileID: profileID)
+                await syncSettings(profileID: profileID)
+            }
             // Library is stored per profile; Home's prelude covers progress
             // and watched items for the newly selected profile.
             guard authStore.session != nil else { return }
@@ -158,19 +164,26 @@ struct AppShellView: View {
         }
         await deviceSessions.register(auth: authStore, force: true)
         await profileStore.sync(auth: authStore)
+        // Android shows profile selection before Home, so present it as soon
+        // as the profile list is known instead of after the account syncs.
+        if !ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-audit-route-") }),
+           profileStore.profiles.count > 1 {
+            showProfileGateway = true
+        }
         let profileID = profileStore.activeProfileID
         trackerStore.selectProfile(profileID)
-        let addonProfileID = profileStore.activeProfile?.usesPrimaryAddons == true ? 1 : profileID
-        async let addons: Void = addonStore.syncFromAccount(auth: authStore, profileID: addonProfileID)
+        async let addons: Void = syncAddons(profileID: profileID)
         async let integrations: Void = integrationStore.syncFromAccount(auth: authStore)
         async let library: Void = libraryStore.syncFromAccount(auth: authStore, profileID: profileID)
         _ = await (addons, integrations, library)
         await syncSettings(profileID: profileID)
-        if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-audit-route-") }) {
-            // Suppress gateway popup during automated route audits
-        } else if profileStore.profiles.count > 1 {
-            showProfileGateway = true
-        }
+    }
+
+    /// Profiles can share the primary profile's addons.
+    private func syncAddons(profileID: Int) async {
+        let profile = profileStore.profiles.first { $0.profileIndex == profileID }
+        let addonProfileID = profile?.usesPrimaryAddons == true ? 1 : profileID
+        await addonStore.syncFromAccount(auth: authStore, profileID: addonProfileID)
     }
 
     /// Pulls/pushes the Android TV-shared settings. Skip intro also drives
@@ -187,9 +200,24 @@ struct AppShellView: View {
     /// shown over the shell until a profile is confirmed. PIN verification
     /// hits the server `verify_profile_pin` RPC, honoring its lockout
     /// window on failure.
+    /// DEBUG `-audit-gateway`: sample profiles so the gateway layout can be
+    /// checked without an account.
+    private static var auditGatewayProfiles: [GatewayProfile]? {
+#if DEBUG
+        guard ProcessInfo.processInfo.arguments.contains("-audit-gateway") else { return nil }
+        return [
+            GatewayProfile(id: 1, name: "Pat", avatarColorHex: "#E91E63"),
+            GatewayProfile(id: 2, name: "Aaaaaaa", avatarColorHex: "#FF7A1A", lock: .pinLocked),
+            GatewayProfile(id: 3, name: "bbbb", avatarColorHex: "#1E88E5"),
+        ]
+#else
+        return nil
+#endif
+    }
+
     private var profileGatewayCover: some View {
         ProfileGatewayView(
-            profiles: profileStore.profiles.map { profile in
+            profiles: Self.auditGatewayProfiles ?? profileStore.profiles.map { profile in
                 var gateway = GatewayProfile(tvProfile: profile, lock: gatewayLock(for: profile))
                 // Resolve the catalog avatar image like the Android card.
                 if let resolved = ProfileAvatarCatalog.shared.displayURL(

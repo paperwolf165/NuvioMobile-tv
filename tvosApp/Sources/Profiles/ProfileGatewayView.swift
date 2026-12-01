@@ -7,13 +7,13 @@ import SwiftUI
 public struct ProfileGatewayView: View {
     // Android ProfileSelectionSpacing
     private enum Layout {
-        static let screenPaddingHorizontal: CGFloat = 56
-        static let screenPaddingVertical: CGFloat = 48
-        static let logoHeight: CGFloat = 44
-        static let logoToHeading: CGFloat = 28
-        static let headingToSubheading: CGFloat = 12
-        static let gridItemGap: CGFloat = 28
-        static let cardWidth: CGFloat = 152
+        static let screenPaddingHorizontal: CGFloat = GatewayMetrics.dp(56)
+        static let screenPaddingVertical: CGFloat = GatewayMetrics.dp(40)
+        static let logoHeight: CGFloat = 64
+        static let logoToHeading: CGFloat = GatewayMetrics.dp(20)
+        static let headingToSubheading: CGFloat = GatewayMetrics.dp(8)
+        static let gridItemGap: CGFloat = GatewayMetrics.dp(28)
+        static let cardWidth: CGFloat = GatewayMetrics.cardWidth
         static let cardPaddingHorizontal: CGFloat = 10
         static let cardPaddingVertical: CGFloat = 8
         static let avatarContainer: CGFloat = 126
@@ -100,25 +100,19 @@ public struct ProfileGatewayView: View {
         let profile = focusedProfile
         let avatarColor = ProfileColorParsing.color(hex: profile?.avatarColorHex ?? ProfileAvatarPalette.defaultHex)
         return ZStack {
-            if let selection = profile?.resolvedBackground(hasAccess: hasBackgroundAccess) {
-                let url: URL? = {
-                    switch selection {
-                    case .custom(let urlString): return URL(string: urlString)
-                    case .catalog(let id): return backgroundArtworkURL(id)
-                    }
-                }()
-                if let url {
-                    NuvioArtworkView(
-                        url: url,
-                        mode: .backdrop,
-                        pixelSize: CGSize(width: 1920, height: 1080),
-                        cornerRadius: 0,
-                        fadeDuration: NuvioMotion.contentTransition
-                    )
-                    .overlay(Color.black.opacity(NuvioDesignTokens.Effects.imageOverlayOpacity))
-                }
-            }
-            if profile?.resolvedBackground(hasAccess: hasBackgroundAccess) == nil {
+            // Opaque base: nothing behind the gateway may show through,
+            // even while a background image loads or fails.
+            NuvioDesignTokens.Colors.canvas
+            if let url = backgroundURL(for: profile) {
+                NuvioArtworkView(
+                    url: url,
+                    mode: .backdrop,
+                    pixelSize: CGSize(width: 1920, height: 1080),
+                    cornerRadius: 0,
+                    fadeDuration: NuvioMotion.contentTransition
+                )
+                .overlay(Color.black.opacity(NuvioDesignTokens.Effects.imageOverlayOpacity))
+            } else {
                 // Android ProfileSelectionBackground: vertical gradient tinted
                 // toward the focused avatar color, plus a left horizontal fade.
                 LinearGradient(
@@ -143,6 +137,14 @@ public struct ProfileGatewayView: View {
         .animation(.easeInOut(duration: 0.52), value: focusedProfile?.avatarColorHex)
     }
 
+    private func backgroundURL(for profile: GatewayProfile?) -> URL? {
+        switch profile?.resolvedBackground(hasAccess: hasBackgroundAccess) {
+        case .custom(let urlString)?: return URL(string: urlString)
+        case .catalog(let id)?: return backgroundArtworkURL(id)
+        case nil: return nil
+        }
+    }
+
     // MARK: Content
 
     @ViewBuilder
@@ -162,17 +164,17 @@ public struct ProfileGatewayView: View {
                 .kerning(8)
                 .foregroundStyle(Color.white.opacity(0.92))
             Text("Who's watching?")
-                .font(.system(size: 44, weight: .bold))
+                .font(.system(size: 64, weight: .bold))
                 .padding(.top, Layout.logoToHeading)
             Text("Choose a profile to start")
-                .font(.system(size: 18, weight: .medium))
+                .font(.system(size: 30, weight: .medium))
                 .foregroundStyle(NuvioDesignTokens.Colors.secondaryText)
                 .padding(.top, Layout.headingToSubheading)
             Spacer(minLength: 0)
             grid
             Spacer(minLength: 0)
             Text("Press the center button to select a profile")
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: 24, weight: .medium))
                 .foregroundStyle(NuvioDesignTokens.Colors.secondaryText.opacity(0.9))
         }
         .padding(.horizontal, Layout.screenPaddingHorizontal)
