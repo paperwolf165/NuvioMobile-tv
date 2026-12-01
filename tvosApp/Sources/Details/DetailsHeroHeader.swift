@@ -7,8 +7,11 @@ public struct DetailsHeroActionModel: Identifiable, Equatable, Sendable {
     public let title: String
     public let systemImage: String?
     public let isPrimary: Bool
+    /// Spoken label for icon-only actions.
+    public let accessibility: String?
 
-    public init(id: String, title: String, systemImage: String? = nil, isPrimary: Bool = false) {
+    public init(id: String, title: String, systemImage: String? = nil, isPrimary: Bool = false, accessibility: String? = nil) {
+        self.accessibility = accessibility
         self.id = id
         self.title = title
         self.systemImage = systemImage
@@ -194,23 +197,27 @@ private struct DetailsHeroActionButton: View {
 
     var body: some View {
         Button(action: onSelect) {
-            Group {
-                if let systemImage = action.systemImage {
-                    Label(action.title, systemImage: systemImage)
-                } else {
-                    Text(action.title)
+            if action.title.isEmpty, let systemImage = action.systemImage {
+                // Android ActionIconButton: round, icon only.
+                Image(systemName: systemImage)
+                    .font(.system(size: 30, weight: .semibold))
+                    .frame(width: 80, height: 80)
+            } else {
+                Group {
+                    if let systemImage = action.systemImage {
+                        Label(action.title, systemImage: systemImage)
+                    } else {
+                        Text(action.title)
+                    }
                 }
+                .nuvioTextStyle(.button)
+                .lineLimit(1)
+                .padding(.horizontal, 48)
+                .frame(minWidth: 240, minHeight: 80)
             }
-            .nuvioTextStyle(.button)
-            .lineLimit(1)
-            .padding(.horizontal, NuvioDesignTokens.Spacing.xl)
-            .frame(
-                minWidth: NuvioDesignTokens.Sizes.Buttons.minimumWidth,
-                minHeight: NuvioDesignTokens.Sizes.Buttons.defaultHeight
-            )
         }
         .buttonStyle(DetailsHeroActionButtonStyle(isPrimary: action.isPrimary))
-        .accessibilityHint("Activates \(action.title)")
+        .accessibilityLabel(action.accessibility ?? action.title)
     }
 }
 

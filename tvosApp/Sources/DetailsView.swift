@@ -15,7 +15,7 @@ struct DetailsView: View {
     @State private var errorMessage: String?
     @State private var selectedVideo: StremioVideo?
     @State private var selectedSeason: Int?
-    @State private var playerRoute: PlayerRoute?
+    @State private var sourcesTarget: SourcesTarget?
 
     private let detailsRepository = DetailsRepository.shared
 
@@ -40,9 +40,9 @@ struct DetailsView: View {
         }
         .background(theme.background)
         .task { await loadDetail() }
-        .fullScreenCover(item: $playerRoute) { route in
-            PlayerView(route: route, onReplaceRoute: { playerRoute = $0 })
-                .id(route.id)
+        // Android: Play / an episode opens the stream screen.
+        .fullScreenCover(item: $sourcesTarget) { target in
+            StreamSourcesScreen(target: target, onClose: { sourcesTarget = nil })
         }
     }
 
@@ -67,35 +67,11 @@ struct DetailsView: View {
                 onSelectSeason: { selectedSeason = $0 },
                 onSelectEpisode: { episode in
                     selectedVideo = detail.videos.first { $0.id == episode.id }
+                    sourcesTarget = SourcesTarget(detail: detail, video: selectedVideo)
                 }
             )
         }
 
-        StreamSourcesView(
-            summary: detail.summary,
-            type: detail.type,
-            videoID: selectedVideo?.id ?? detail.id,
-            contentID: selectedVideo?.id ?? detail.id,
-            title: detail.name,
-            seasonNumber: selectedVideo?.season,
-            episodeNumber: selectedVideo?.episode,
-            episodeTitle: selectedVideo?.name,
-            episodes: detail.videos.map { video in
-                PlayerEpisodeOption(
-                    id: video.id,
-                    title: video.name,
-                    seasonNumber: video.season,
-                    episodeNumber: video.episode
-                )
-            },
-            addons: addonStore.enabledAddons,
-            onSelectEpisode: { episode in
-                playerRoute = nil
-                selectedVideo = detail.videos.first { $0.id == episode.id }
-            },
-            onPlay: { playerRoute = $0 }
-        )
-        .id(selectedVideo?.id ?? detail.id)
 
         if let castSection = presentation.castSection {
             DetailsCastSectionView(model: castSection)
@@ -109,13 +85,16 @@ struct DetailsView: View {
         }
     }
 
+    /// Android hero: a Play/Resume pill, then round icon buttons.
     private var heroActions: [DetailsHeroActionModel] {
         let isSaved = library.contains(summary.id)
         var actions = [
+            DetailsHeroActionModel(id: "play", title: playTitle, systemImage: "play.fill", isPrimary: true),
             DetailsHeroActionModel(
                 id: "library",
-                title: isSaved ? "Remove from Library" : "Add to Library",
-                systemImage: isSaved ? "heart.slash.fill" : "heart.fill"
+                title: "",
+                systemImage: isSaved ? "checkmark" : "plus",
+                accessibility: isSaved ? "Remove from Library" : "Add to Library"
             ),
         ]
         guard let detail else { return actions }
@@ -123,16 +102,18 @@ struct DetailsView: View {
             let watched = isMovieWatched(detail)
             actions.append(DetailsHeroActionModel(
                 id: "watched",
-                title: watched ? "Mark Unwatched" : "Mark Watched",
-                systemImage: watched ? "eye.slash" : "checkmark.circle"
+                title: "",
+                systemImage: watched ? "eye.slash" : "eye",
+                accessibility: watched ? "Mark Unwatched" : "Mark Watched"
             ))
         } else {
             if let video = selectedVideo, let season = video.season, let episode = video.episode {
                 let watched = watchedEpisodeIDs(detail).contains(video.id)
                 actions.append(DetailsHeroActionModel(
                     id: "watched.episode",
-                    title: watched ? "Mark S\(season)E\(episode) Unwatched" : "Mark S\(season)E\(episode) Watched",
-                    systemImage: watched ? "eye.slash" : "checkmark.circle"
+                    title: "",
+                    systemImage: watched ? "eye.slash" : "eye",
+                    accessibility: watched ? "Mark S\(season)E\(episode) Unwatched" : "Mark S\(season)E\(episode) Watched"
                 ))
             }
             let season = selectedSeason ?? selectedVideo?.season
@@ -142,8 +123,9 @@ struct DetailsView: View {
                 let allWatched = !seasonVideos.isEmpty && seasonVideos.allSatisfy { watchedIDs.contains($0.id) }
                 actions.append(DetailsHeroActionModel(
                     id: "watched.season",
-                    title: allWatched ? "Mark Season \(season) Unwatched" : "Mark Season \(season) Watched",
-                    systemImage: allWatched ? "eye.slash" : "checkmark.circle.badge.checkmark"
+                    title: "",
+                    systemImage: allWatched ? "rectangle.stack.badge.minus" : "checkmark.rectangle.stack",
+                    accessibility: allWatched ? "Mark Season \(season) Unwatched" : "Mark Season \(season) Watched"
                 ))
             }
         }
@@ -152,6 +134,9 @@ struct DetailsView: View {
 
     private func performAction(_ action: DetailsHeroActionModel) {
         switch action.id {
+        case "play":
+            guard let detail else { return }
+            sourcesTarget = SourcesTarget(detail: detail, video: selectedVideo ?? (detail.type == "movie" ? nil : detail.videos.first))
         case "library":
             library.toggle(detail?.summary ?? summary)
         case "watched":
@@ -169,6 +154,13 @@ struct DetailsView: View {
         default:
             break
         }
+    }
+
+    /// "Play", or "Resume" / "Resume S1 E3" when there is progress (Android).
+    private var playTitle: String {
+        guard let record = watchProgress.latestResumableRecord(contentID: summary.id) else { return "Play" }
+        if let season = record.season, let episode = record.episode { return "Resume S\(season) E\(episode)" }
+        return "Resume"
     }
 
     // MARK: Watched state
