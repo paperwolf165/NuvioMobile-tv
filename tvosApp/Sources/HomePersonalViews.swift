@@ -3,25 +3,34 @@ import UIKit
 
 struct ProgressRail: View {
     let items: [ContinueWatchingCard]
+    var leadingInset: CGFloat = 48
     let onSelect: (ContinueWatchingCard) -> Void
+    var onFocus: (ContinueWatchingCard) -> Void = { _ in }
+
+    @FocusState private var focusedID: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 26) {
-                    ForEach(items) { item in
-                        ProgressButton(item: item) { onSelect(item) }
-                    }
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(alignment: .top, spacing: 26) {
+                ForEach(items) { item in
+                    ProgressButton(item: item, focusedID: $focusedID) { onSelect(item) }
                 }
-                .padding(.horizontal, 48)
-                .padding(.vertical, 26)
             }
+            .padding(.leading, leadingInset)
+            .padding(.trailing, 48)
+            .padding(.vertical, 20)
+        }
+        .scrollClipDisabled()
+        .focusSection()
+        .onChange(of: focusedID) { _, id in
+            if let id, let item = items.first(where: { $0.id == id }) { onFocus(item) }
         }
     }
 }
 
 private struct ProgressButton: View {
     let item: ContinueWatchingCard
+    var focusedID: FocusState<String?>.Binding
     let action: () -> Void
 
     var body: some View {
@@ -40,6 +49,7 @@ private struct ProgressButton: View {
                 }
             }
             .buttonStyle(.card)
+            .focused(focusedID, equals: item.id)
             ProgressCardText(item: item)
         }
         .accessibilityElement(children: .combine)
@@ -61,15 +71,17 @@ struct ProgressCardText: View {
     let item: ContinueWatchingCard
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(item.summary.name.tvSafe)
-                .font(.headline)
+                .nuvioTextStyle(.cardTitle)
+                .foregroundStyle(.white)
                 .lineLimit(1)
-                .frame(width: 370, alignment: .leading)
             Text(metadata.tvSafe)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .nuvioTextStyle(.metadata)
+                .foregroundStyle(NuvioDesignTokens.Colors.secondaryText)
+                .lineLimit(1)
         }
+        .frame(width: 370, alignment: .leading)
     }
 
     private var metadata: String {

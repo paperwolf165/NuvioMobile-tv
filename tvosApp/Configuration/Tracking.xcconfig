@@ -1,6 +1,12 @@
 // Tracker OAuth credentials. Values come from the gitignored
 // Secrets.xcconfig next to this file (copy Secrets.example.xcconfig).
 // Left empty, Trakt and MDBList show "Not configured" in Settings.
+// Public development defaults; Secrets.xcconfig overrides them.
+TVOS_BUNDLE_IDENTIFIER = com.nuvio.app.tvos.dev
+TVOS_TOP_SHELF_BUNDLE_IDENTIFIER = $(TVOS_BUNDLE_IDENTIFIER).topshelf
+TVOS_TEST_BUNDLE_IDENTIFIER = com.nuvio.app.tvos.dev.tests
+TVOS_UI_TEST_BUNDLE_IDENTIFIER = com.nuvio.app.tvos.dev.uitests
+
 NUVIO_TRAKT_CLIENT_ID =
 NUVIO_TRAKT_CLIENT_SECRET =
 NUVIO_MDBLIST_CLIENT_ID =

@@ -33,25 +33,24 @@ public struct ModernRailRow: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: ModernHomeRowTokens.rowGap) {
-            HStack(alignment: .firstTextBaseline, spacing: NuvioDesignTokens.Spacing.md) {
-                Text(section.title)
-                    .nuvioTextStyle(.sectionTitle)
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Spacer()
-                if let onOpen {
-                    Button("See All", action: onOpen)
-                        .buttonStyle(.bordered)
-                }
-            }
-            .padding(.leading, ModernHomeRowTokens.homeForegroundLeadingMargin)
-            .padding(.trailing, ModernHomeRowTokens.screenHorizontalMargin)
+        VStack(alignment: .leading, spacing: ModernHomeMetrics.dp(7)) {
+            // Android Modern rows have a plain title header; the catalog is
+            // reachable from a trailing tile so Down always lands on posters.
+            Text(section.title)
+                .nuvioTextStyle(.sectionTitle)
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .padding(.leading, ModernHomeMetrics.rowLeading)
+                .padding(.trailing, ModernHomeRowTokens.screenHorizontalMargin)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: ModernHomeRowTokens.itemGap) {
                     ForEach(Array(section.items.enumerated()), id: \.element.id) { index, item in
                         card(item, at: index)
+                    }
+
+                    if let onOpen, !section.items.isEmpty {
+                        SeeAllTile(title: section.title, action: onOpen)
                     }
 
                     if section.isLoading {
@@ -64,7 +63,7 @@ public struct ModernRailRow: View {
                             .accessibilityLabel("Loading more \(section.title)")
                     }
                 }
-                .padding(.leading, ModernHomeRowTokens.homeForegroundLeadingMargin)
+                .padding(.leading, ModernHomeMetrics.rowLeading)
                 .padding(.trailing, ModernHomeRowTokens.screenHorizontalMargin)
                 .padding(.vertical, ModernHomeRowTokens.softBlur)
             }
@@ -82,6 +81,7 @@ public struct ModernRailRow: View {
             if let newItemID,
                let index = section.items.firstIndex(where: { $0.id == newItemID }) {
                 observePrefetch(at: index)
+                onFocus(section.items[index])
             }
         }
     }
@@ -111,5 +111,37 @@ public struct ModernRailRow: View {
             hasMore: section.hasMore,
             isLoading: section.isLoading
         )
+    }
+}
+
+/// Trailing "See All" card, poster-sized so the row keeps one rhythm.
+private struct SeeAllTile: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { SeeAllTileLabel() }
+            .buttonStyle(PosterCardButtonStyle())
+            .accessibilityLabel("See all \(title)")
+    }
+}
+
+private struct SeeAllTileLabel: View {
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: ModernHomeRowTokens.posterCornerRadius, style: .continuous)
+        VStack(spacing: 14) {
+            Image(systemName: "square.grid.2x2")
+                .font(.system(size: 40, weight: .semibold))
+            Text("See All")
+                .nuvioTextStyle(.cardTitle)
+        }
+        .foregroundStyle(.white)
+        .frame(width: ModernHomeRowTokens.posterWidth, height: ModernHomeRowTokens.posterHeight)
+        .background(ModernHomeRowTokens.elevated, in: shape)
+        .overlay {
+            shape.stroke(.white, lineWidth: ModernHomeRowTokens.focusRingWidth).opacity(isFocused ? 1 : 0)
+        }
     }
 }

@@ -76,6 +76,7 @@
 		48B7171C09637BE9CC124D14 /* ModernRailRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C73299D9A928C79FC0D4AD61 /* ModernRailRow.swift */; };
 		4AAD039883596C3DFDAE1223 /* WatchProgressStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32B6238CEAC5F5804D9056E1 /* WatchProgressStore.swift */; };
 		4D4CCE508CDE2AFBF9510968 /* LibraryPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 980742BE784A69A696781F80 /* LibraryPresentation.swift */; };
+		4DB399B84C47BDE9D3E758F8 /* RemoteDriverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C85389FDE6F554D3B1E489DA /* RemoteDriverTests.swift */; };
 		4DCFAB71EC7A77A977FE96F9 /* LibraryModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2BCBAC9D74CA3ACE5C77D0D /* LibraryModels.swift */; };
 		51AA6A27E7AD07DD8D537D7A /* NuvioAccountService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDB1B3656C3DA6EDA345CED4 /* NuvioAccountService.swift */; };
 		553E72BA152465FA65892E61 /* CatalogCollectionRail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47371145CAF7346457EA1F6A /* CatalogCollectionRail.swift */; };
@@ -234,6 +235,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		2BAA6DD49731BFDE0DA8C3C4 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8F5B314DFD27C68D213BBFF4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9B28AFC24C4C5D6E30EA9EC5;
+			remoteInfo = NuvioTV;
+		};
 		626EDD0602D55606D9CB2258 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 8F5B314DFD27C68D213BBFF4 /* Project object */;
@@ -399,6 +407,7 @@
 		A29FF4C6BFCD86EFEFFDD79D /* AddonManagerModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddonManagerModels.swift; sourceTree = "<group>"; };
 		A686D249829249FCDE9B197E /* ModernHomeShimmerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModernHomeShimmerView.swift; sourceTree = "<group>"; };
 		A800B4E3E479AF436DBA8005 /* SettingsState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsState.swift; sourceTree = "<group>"; };
+		A89E0E131CE112D80F9ED4BA /* NuvioTVDriver.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = NuvioTVDriver.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		AAD0750902F3BA140EC65E3B /* MPVPlayerNetworking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MPVPlayerNetworking.swift; sourceTree = "<group>"; };
 		AB992C2DA6EDB068BC9C40CF /* SettingsTree.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTree.swift; sourceTree = "<group>"; };
 		ADCA3F0BE4455194076ABA97 /* StreamRowBadges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamRowBadges.swift; sourceTree = "<group>"; };
@@ -425,6 +434,7 @@
 		C5A9056F675C076C34DE0E97 /* SettingsDevicesSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsDevicesSection.swift; sourceTree = "<group>"; };
 		C73299D9A928C79FC0D4AD61 /* ModernRailRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModernRailRow.swift; sourceTree = "<group>"; };
 		C82FE4AC671B0167C6204563 /* WatchedItemsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchedItemsStore.swift; sourceTree = "<group>"; };
+		C85389FDE6F554D3B1E489DA /* RemoteDriverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteDriverTests.swift; sourceTree = "<group>"; };
 		C941DC88AFA6BEC3F2315FDA /* SettingsBufferTree.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsBufferTree.swift; sourceTree = "<group>"; };
 		C9465F850C56F7A461E6C744 /* HomePreferencesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomePreferencesStore.swift; sourceTree = "<group>"; };
 		CC2BAA7F1FD89709C92D44FE /* AuthModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthModels.swift; sourceTree = "<group>"; };
@@ -623,6 +633,7 @@
 			isa = PBXGroup;
 			children = (
 				5D00A543FF70E8590CE20C08 /* Configuration */,
+				9AC28A70E7EF0FB2F54FB9D5 /* Driver */,
 				4E260F32D20D77D66C7CA83E /* Packages */,
 				DBE465A7A70C7BCD94E5242C /* Resources */,
 				142E5D0675A480D03F64F499 /* Sources */,
@@ -752,6 +763,14 @@
 			path = DesignTokens;
 			sourceTree = "<group>";
 		};
+		9AC28A70E7EF0FB2F54FB9D5 /* Driver */ = {
+			isa = PBXGroup;
+			children = (
+				C85389FDE6F554D3B1E489DA /* RemoteDriverTests.swift */,
+			);
+			path = Driver;
+			sourceTree = "<group>";
+		};
 		A6C969C0F661D362ABF0F09E /* Hero */ = {
 			isa = PBXGroup;
 			children = (
@@ -873,6 +892,7 @@
 			children = (
 				1299CF09F4B54B1BB82CFC41 /* NuvioTopShelf.appex */,
 				E082ACA18B306E4D2DFC76F4 /* NuvioTV.app */,
+				A89E0E131CE112D80F9ED4BA /* NuvioTVDriver.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -988,6 +1008,24 @@
 			productReference = E082ACA18B306E4D2DFC76F4 /* NuvioTV.app */;
 			productType = "com.apple.product-type.application";
 		};
+		F32C0A28AEB4EFD53F6814EE /* NuvioTVDriver */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B2D638AA9F5C92245C5B97E5 /* Build configuration list for PBXNativeTarget "NuvioTVDriver" */;
+			buildPhases = (
+				229E1BFFDC7F58E8B9CE95CC /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				509600DB6B3714E25C51F184 /* PBXTargetDependency */,
+			);
+			name = NuvioTVDriver;
+			packageProductDependencies = (
+			);
+			productName = NuvioTVDriver;
+			productReference = A89E0E131CE112D80F9ED4BA /* NuvioTVDriver.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -997,6 +1035,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
+					F32C0A28AEB4EFD53F6814EE = {
+						TestTargetID = 9B28AFC24C4C5D6E30EA9EC5;
+					};
 				};
 			};
 			buildConfigurationList = 3C2ADD7ADAB90D8E239624CD /* Build configuration list for PBXProject "NuvioTV" */;
@@ -1018,6 +1059,7 @@
 			targets = (
 				9B28AFC24C4C5D6E30EA9EC5 /* NuvioTV */,
 				535E505389B5357315C0FA6C /* NuvioTopShelf */,
+				F32C0A28AEB4EFD53F6814EE /* NuvioTVDriver */,
 			);
 		};
 /* End PBXProject section */
@@ -1037,6 +1079,14 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		229E1BFFDC7F58E8B9CE95CC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4DB399B84C47BDE9D3E758F8 /* RemoteDriverTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B27DA642EE4C8E6901537493 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1272,6 +1322,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		509600DB6B3714E25C51F184 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9B28AFC24C4C5D6E30EA9EC5 /* NuvioTV */;
+			targetProxy = 2BAA6DD49731BFDE0DA8C3C4 /* PBXContainerItemProxy */;
+		};
 		ACD277DF9C05A48A85F84987 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 535E505389B5357315C0FA6C /* NuvioTopShelf */;
@@ -1282,7 +1337,6 @@
 /* Begin XCBuildConfiguration section */
 		00F04F10507014776986D391 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 03E0ADE31CE30F6BA82E27AB /* Tracking.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
@@ -1303,6 +1357,7 @@
 		};
 		3E4FD710304BA2D0D41E3C29 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 03E0ADE31CE30F6BA82E27AB /* Tracking.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -1353,11 +1408,7 @@
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
-				TVOS_BUNDLE_IDENTIFIER = com.nuvio.app.tvos.dev;
 				TVOS_DEPLOYMENT_TARGET = 18.0;
-				TVOS_TEST_BUNDLE_IDENTIFIER = com.nuvio.app.tvos.dev.tests;
-				TVOS_TOP_SHELF_BUNDLE_IDENTIFIER = com.nuvio.app.tvos.dev.topshelf;
-				TVOS_UI_TEST_BUNDLE_IDENTIFIER = com.nuvio.app.tvos.dev.uitests;
 			};
 			name = Release;
 		};
@@ -1380,8 +1431,27 @@
 			};
 			name = Release;
 		};
+		A5CF0383556A5D2DE6347900 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TVOS_BUNDLE_IDENTIFIER).driver";
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = NuvioTV;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Release;
+		};
 		B35B529E51903AA956A76D7C /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 03E0ADE31CE30F6BA82E27AB /* Tracking.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -1439,17 +1509,30 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
-				TVOS_BUNDLE_IDENTIFIER = com.nuvio.app.tvos.dev;
 				TVOS_DEPLOYMENT_TARGET = 18.0;
-				TVOS_TEST_BUNDLE_IDENTIFIER = com.nuvio.app.tvos.dev.tests;
-				TVOS_TOP_SHELF_BUNDLE_IDENTIFIER = com.nuvio.app.tvos.dev.topshelf;
-				TVOS_UI_TEST_BUNDLE_IDENTIFIER = com.nuvio.app.tvos.dev.uitests;
+			};
+			name = Debug;
+		};
+		CAB40DAF8B37AF90AF2A3A4B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TVOS_BUNDLE_IDENTIFIER).driver";
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = NuvioTV;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
 			};
 			name = Debug;
 		};
 		E3DE35313F78F6B87ABAB7D8 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 03E0ADE31CE30F6BA82E27AB /* Tracking.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
@@ -1504,6 +1587,15 @@
 			buildConfigurations = (
 				EE6CA6794AC0EEC56C6A41B9 /* Debug */,
 				6643497C246EA321918EC657 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B2D638AA9F5C92245C5B97E5 /* Build configuration list for PBXNativeTarget "NuvioTVDriver" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CAB40DAF8B37AF90AF2A3A4B /* Debug */,
+				A5CF0383556A5D2DE6347900 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

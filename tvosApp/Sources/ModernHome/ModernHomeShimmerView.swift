@@ -40,8 +40,8 @@ struct ModernHomeShimmerView: View {
             NuvioShimmerShape(size: CGSize(width: min(width * 0.24, 380), height: 20), cornerRadius: 4)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-        .padding(.leading, NuvioDesignTokens.Layout.nativeSidebarForegroundInset)
-        .padding(.bottom, ModernHomeCatalogContent.heroRailOverlap + NuvioDesignTokens.Spacing.lg)
+        .padding(.leading, ModernHomeMetrics.rowLeading)
+        .padding(.bottom, ModernHomeMetrics.dp(16))
     }
 
     private var railSkeleton: some View {
@@ -58,7 +58,7 @@ struct ModernHomeShimmerView: View {
                     )
                 }
             }
-            .padding(.leading, ModernHomeRowTokens.homeForegroundLeadingMargin)
+            .padding(.leading, ModernHomeMetrics.rowLeading)
         }
     }
 }

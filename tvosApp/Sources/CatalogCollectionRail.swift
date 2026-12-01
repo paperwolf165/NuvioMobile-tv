@@ -1,27 +1,41 @@
 import SwiftUI
 
+/// A synced collection on Home: header plus its folder tiles. Selecting a
+/// folder opens that folder (Android `CollectionRowSection` -> FolderDetail).
 struct CatalogCollectionRail: View {
     let collection: TVCollection
+    var leadingInset: CGFloat = 48
     let onOpen: () -> Void
+    var onOpenFolder: ((TVCollectionFolder) -> Void)? = nil
+    var onFocus: () -> Void = {}
+
+    @FocusState private var focusedFolderID: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(collection.title.tvSafe).font(.title2.weight(.semibold))
-                Spacer()
-                Button("Open Collection", action: onOpen).buttonStyle(.bordered)
-            }
-            .padding(.horizontal, 48)
+        VStack(alignment: .leading, spacing: 14) {
+            Text(collection.title.tvSafe)
+                .nuvioTextStyle(.sectionTitle)
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .padding(.leading, leadingInset)
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 26) {
-                    ForEach(collection.folders.prefix(8)) { folder in
-                        FolderButton(folder: folder, count: nil, action: onOpen)
+                LazyHStack(alignment: .top, spacing: 26) {
+                    ForEach(collection.folders) { folder in
+                        FolderButton(folder: folder, count: nil) {
+                            if let onOpenFolder { onOpenFolder(folder) } else { onOpen() }
+                        }
+                        .focused($focusedFolderID, equals: folder.id)
                     }
                 }
-                .padding(.horizontal, 48)
+                .padding(.leading, leadingInset)
+                .padding(.trailing, 48)
                 .padding(.vertical, 18)
             }
+            .scrollClipDisabled()
         }
         .focusSection()
+        .onChange(of: focusedFolderID) { _, id in
+            if id != nil { onFocus() }
+        }
     }
 }

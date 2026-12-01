@@ -78,6 +78,13 @@ struct ModernHomePresentation: Equatable {
         return heroes.first { $0.id == pageID } ?? HeroItem(summary)
     }
 
+    /// Hero page for any summary (Continue Watching, collections), keeping
+    /// the enriched page when it is one of the rotating set.
+    func heroPage(for summary: MetaSummary) -> HeroItem {
+        let pageID = Self.heroItemID(summary)
+        return heroes.first { $0.id == pageID } ?? HeroItem(summary)
+    }
+
     /// Android parity: the rotating hero set is bounded (the slot shuffle in
     /// HomeViewModelCatalogPipeline caps at 7 pages) so the page indicator
     /// stays compact instead of drawing one dot per catalog item.

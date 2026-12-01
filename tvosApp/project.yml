@@ -9,13 +9,13 @@ packages:
   MPVKit:
     path: ../MPVKit
 
+configFiles:
+  Debug: Configuration/Tracking.xcconfig
+  Release: Configuration/Tracking.xcconfig
+
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    TVOS_BUNDLE_IDENTIFIER: com.nuvio.app.tvos.dev
-    TVOS_TOP_SHELF_BUNDLE_IDENTIFIER: com.nuvio.app.tvos.dev.topshelf
-    TVOS_TEST_BUNDLE_IDENTIFIER: com.nuvio.app.tvos.dev.tests
-    TVOS_UI_TEST_BUNDLE_IDENTIFIER: com.nuvio.app.tvos.dev.uitests
 
 targets:
   NuvioTV:
@@ -31,9 +31,6 @@ targets:
         product: MPVKit-GPL
       - target: NuvioTopShelf
         embed: true
-    configFiles:
-      Debug: Configuration/Tracking.xcconfig
-      Release: Configuration/Tracking.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "$(TVOS_BUNDLE_IDENTIFIER)"
@@ -81,6 +78,20 @@ targets:
           NSExtensionPointIdentifier: com.apple.tv-top-shelf
           NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).NuvioTopShelfProvider"
 
+  NuvioTVDriver:
+    type: bundle.ui-testing
+    platform: tvOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: Driver
+    dependencies:
+      - target: NuvioTV
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(TVOS_BUNDLE_IDENTIFIER).driver"
+        TEST_TARGET_NAME: NuvioTV
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   NuvioTV:
     build:
@@ -89,3 +100,13 @@ schemes:
         NuvioTopShelf: all
     run:
       config: Debug
+  NuvioTVDriver:
+    build:
+      targets:
+        NuvioTV: all
+        NuvioTopShelf: all
+        NuvioTVDriver: [test]
+    test:
+      config: Debug
+      targets:
+        - NuvioTVDriver
