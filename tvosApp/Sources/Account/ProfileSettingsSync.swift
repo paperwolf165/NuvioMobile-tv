@@ -129,15 +129,28 @@ final class ProfileSettingsSync: ObservableObject {
                 return
             }
             var settings = blob.settings
-            var features = settings["features"] as? [String: Any] ?? [:]
+            guard let originalFeatures = settings["features"] as? [String: Any] else {
+                statusMessage = "Settings will sync after a Nuvio Android TV device saves settings for this profile."
+                return
+            }
+            var features = originalFeatures
+            var applied: [String: Bool] = [:]
             for mapping in Self.mappings {
                 guard let value = pending[mapping.settingID] else { continue }
-                var feature = features[mapping.feature] as? [String: Any] ?? [:]
+                // Only edit a settings group Android TV already saved. A new
+                // group holding just this key would make Android TV clear the
+                // rest of that group on its next pull.
+                guard var feature = originalFeatures[mapping.feature] as? [String: Any] else { continue }
                 feature[mapping.key] = ["type": "boolean", "value": value]
                 features[mapping.feature] = feature
+                applied[mapping.settingID] = value
+            }
+            guard !applied.isEmpty else { return }
+            guard Self.changesOnlyMappedKeys(original: originalFeatures, updated: features) else {
+                AppLog.sync.error("Settings push aborted: write would alter keys this app does not own")
+                return
             }
             settings["features"] = features
-            if settings["version"] == nil { settings["version"] = 1 }
             do {
                 try await service.pushSettingsBlobGuarded(
                     profileID: profileID,
@@ -149,7 +162,7 @@ final class ProfileSettingsSync: ObservableObject {
                 guard self.profileID == profileID else { return }
                 // Keep entries that changed again while the push was in flight.
                 var remaining = loadPending()
-                for (id, value) in pending where remaining[id] == value { remaining[id] = nil }
+                for (id, value) in applied where remaining[id] == value { remaining[id] = nil }
                 savePending(remaining)
                 statusMessage = nil
                 return
@@ -157,6 +170,30 @@ final class ProfileSettingsSync: ObservableObject {
                 continue
             }
         }
+    }
+
+    /// Last line of defence before a write: the same settings groups, every
+    /// existing key still present, and every value other than the mapped
+    /// keys byte-for-byte equal to what was read.
+    static func changesOnlyMappedKeys(original: [String: Any], updated: [String: Any]) -> Bool {
+        guard Set(original.keys) == Set(updated.keys) else { return false }
+        let owned = Dictionary(grouping: mappings, by: \.feature).mapValues { Set($0.map(\.key)) }
+        for (featureName, originalValue) in original {
+            guard let updatedValue = updated[featureName] else { return false }
+            let ownedKeys = owned[featureName] ?? []
+            if ownedKeys.isEmpty {
+                guard (originalValue as AnyObject).isEqual(updatedValue) else { return false }
+                continue
+            }
+            guard let before = originalValue as? [String: Any],
+                  let after = updatedValue as? [String: Any],
+                  Set(before.keys).isSubset(of: Set(after.keys)),
+                  Set(after.keys).subtracting(before.keys).isSubset(of: ownedKeys) else { return false }
+            for (key, value) in before where !ownedKeys.contains(key) {
+                guard (value as AnyObject).isEqual(after[key]) else { return false }
+            }
+        }
+        return true
     }
 
     private func applyRemote(_ settings: [String: Any]) -> Set<String> {
