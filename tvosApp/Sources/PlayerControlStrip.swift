@@ -42,12 +42,9 @@ struct PlayerControlStrip: View {
     }
 
     var body: some View {
+        // Android PlayerScreen order: track/source/episode actions next to
+        // play, then speed, aspect ratio and stream info at the end.
         HStack(spacing: 16) {
-            actionButton(session.resizeMode.title, symbol: session.resizeMode.symbol) {
-                session.setResizeMode(session.resizeMode.next)
-            }
-            speedButton
-            actionButton("Info", symbol: "info.circle") { onToggleStreamInfo() }
             actionButton("Subtitles", symbol: "captions.bubble") { presentedPanel = .subtitles }
             if !session.audioTracks.isEmpty {
                 actionButton("Audio", symbol: "waveform") { presentedPanel = .audio }
@@ -58,6 +55,12 @@ struct PlayerControlStrip: View {
             if route.episodes.count > 1 {
                 actionButton("Episodes", symbol: "rectangle.stack") { presentedPanel = .episodes }
             }
+            Spacer(minLength: 24)
+            speedButton
+            actionButton(session.resizeMode.title, symbol: session.resizeMode.symbol) {
+                session.setResizeMode(session.resizeMode.next)
+            }
+            actionButton("Info", symbol: "info.circle") { onToggleStreamInfo() }
             AudioRoutePicker(onInteraction: onInteraction)
                 .frame(width: 48, height: 48)
                 .accessibilityLabel("Audio Output")

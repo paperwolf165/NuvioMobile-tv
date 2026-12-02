@@ -74,9 +74,8 @@ struct PlayerControlsOverlay: View {
     private var bottomControls: some View {
         VStack(spacing: 24) {
             timeline
-            HStack(spacing: 28) {
+            HStack(spacing: 16) {
                 transportButtons
-                Spacer()
                 PlayerControlStrip(
                     route: route,
                     session: session,
@@ -92,9 +91,9 @@ struct PlayerControlsOverlay: View {
         }
     }
 
+    /// Android: play/pause then next episode; seeking is on the seek bar.
     private var transportButtons: some View {
-        HStack(spacing: 24) {
-            transportButton("gobackward.10", label: "Back 10 Seconds", control: .back10) { seek(by: -10) }
+        HStack(spacing: 16) {
             Button {
                 session.toggle()
                 onInteraction()
@@ -106,8 +105,34 @@ struct PlayerControlsOverlay: View {
             .buttonStyle(PlayerTransportButtonStyle())
             .focused($focus, equals: .playPause)
             .accessibilityLabel(session.isPaused ? "Play" : "Pause")
-            transportButton("goforward.10", label: "Forward 10 Seconds", control: .fwd10) { seek(by: 10) }
+            if let next = nextEpisode {
+                Button {
+                    onSelectEpisode(next)
+                    onInteraction()
+                } label: {
+                    Image(systemName: "forward.end.fill")
+                        .font(.system(size: 26, weight: .semibold))
+                        .frame(width: 56, height: 56)
+                }
+                .buttonStyle(PlayerTransportButtonStyle())
+                .accessibilityLabel("Next Episode")
+            }
         }
+    }
+
+    private var nextEpisode: PlayerEpisodeOption? {
+        guard let season = route.seasonNumber, let episode = route.episodeNumber else { return nil }
+        return route.episodes
+            .filter { ($0.seasonNumber ?? 0) > 0 }
+            .sorted { (($0.seasonNumber ?? 0), ($0.episodeNumber ?? 0)) < (($1.seasonNumber ?? 0), ($1.episodeNumber ?? 0)) }
+            .first { (($0.seasonNumber ?? 0), ($0.episodeNumber ?? 0)) > (season, episode) }
+    }
+
+    /// Android "Ends at": local clock time playback finishes at 1x.
+    private var endsAtText: String? {
+        guard session.duration > 0 else { return nil }
+        let remaining = max(0, session.duration - scrubPosition) / max(Double(session.speed), 0.1)
+        return "Ends at " + Date().addingTimeInterval(remaining).formatted(date: .omitted, time: .shortened)
     }
 
     private var timeline: some View {
@@ -127,9 +152,16 @@ struct PlayerControlsOverlay: View {
             )
             .focused($focus, equals: .timeline)
             .frame(maxWidth: .infinity)
-            Text("-\(PlayerTimeFormatter.string(max(0, session.duration - scrubPosition)))")
-                .font(.callout.monospacedDigit().weight(.medium))
-                .foregroundStyle(.white.opacity(0.92))
+            VStack(alignment: .trailing, spacing: 4) {
+                Text("-\(PlayerTimeFormatter.string(max(0, session.duration - scrubPosition)))")
+                    .font(.callout.monospacedDigit().weight(.medium))
+                    .foregroundStyle(.white.opacity(0.92))
+                if let endsAtText {
+                    Text(endsAtText)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.7))
+                }
+            }
         }
     }
 
