@@ -8,7 +8,7 @@ final class PlayerControlsVisibility: ObservableObject {
     private var focusHoldsVisibility = false
     private let autoHideInterval: Duration
 
-    init(autoHideInterval: Duration = .seconds(5)) {
+    init(autoHideInterval: Duration = .seconds(3)) {
         self.autoHideInterval = autoHideInterval
     }
 

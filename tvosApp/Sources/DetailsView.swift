@@ -33,7 +33,7 @@ struct DetailsView: View {
                         paritySections(detail)
                     }
                 }
-                .padding(.horizontal, 72)
+                .padding(.horizontal, NuvioDesignTokens.Spacing.Screen.horizontal)
                 .padding(.top, 64)
                 .padding(.bottom, 80)
             }

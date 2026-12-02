@@ -65,7 +65,12 @@ final class MPVPlaybackSession: ObservableObject {
     /// Applies the parity subtitle style (Android `SubtitleStyleOptions`)
     /// through the controller; named distinctly to avoid colliding with the
     /// session facade below.
+    /// Remembered so a controller created after the chrome appears starts
+    /// with the right placement.
+    private(set) var subtitlesLifted = false
+
     func setSubtitleLift(_ lifted: Bool) {
+        subtitlesLifted = lifted
         controller?.setSubtitleLift(lifted)
     }
 

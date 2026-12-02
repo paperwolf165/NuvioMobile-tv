@@ -141,10 +141,11 @@ struct PlayerView: View {
                 }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            .padding(.leading, 72)
+            .padding(.leading, NuvioDesignTokens.Spacing.Screen.horizontal)
             .padding(.bottom, chrome.isControlsVisible ? 250 : 96)
+            .ignoresSafeArea(.container, edges: .horizontal)
             .animation(.easeInOut(duration: 0.25), value: chrome.isControlsVisible)
-            .onChange(of: chrome.isControlsVisible) { _, visible in
+            .onChange(of: chrome.isControlsVisible, initial: true) { _, visible in
                 session.setSubtitleLift(visible)
             }
             if let error = session.errorMessage {
@@ -354,8 +355,11 @@ struct PlayerView: View {
         controls.registerInteraction(keepVisible: presented || session.isPaused)
     }
 
+    /// Android `scheduleHideControls`: every key press (here, every focus
+    /// move) restarts a 3s countdown; focus on a control does not pin the
+    /// chrome on screen while playing.
     private func syncFocusHold() {
-        controls.setFocusHoldsVisibility(overlayOwnFocus || stripFocus)
+        controls.registerInteraction(keepVisible: isControlPanelPresented || session.isPaused)
     }
 
     private func handleControlPress() {

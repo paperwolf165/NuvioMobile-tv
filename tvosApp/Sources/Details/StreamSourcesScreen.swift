@@ -54,10 +54,11 @@ struct StreamSourcesScreen: View {
                     )
                     .id(current?.id ?? detail.id)
                 }
-                .padding(.horizontal, 96)
+                .padding(.horizontal, NuvioDesignTokens.Spacing.Screen.horizontal)
                 .padding(.vertical, 64)
             }
         }
+        .ignoresSafeArea(.container, edges: .horizontal)
         .onExitCommand(perform: onClose)
         .fullScreenCover(item: $playerRoute) { route in
             PlayerView(route: route, onReplaceRoute: { playerRoute = $0 })

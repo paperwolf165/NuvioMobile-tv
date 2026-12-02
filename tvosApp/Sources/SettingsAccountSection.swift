@@ -86,30 +86,46 @@ struct SettingsAccountSection: View {
                 .foregroundStyle(.secondary)
         } else {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Active Profile").font(.headline)
-                HStack(spacing: 16) {
-                    ForEach(profiles.profiles) { profile in
-                        NuvioButton(
-                            title: profile.name.tvSafe,
-                            symbol: profile.profileIndex == profiles.activeProfileID
-                                ? "checkmark.circle.fill" : "person.circle",
-                            prominent: profile.profileIndex == profiles.activeProfileID
-                        ) {
-                            profiles.select(profile.profileIndex)
-                            Task {
-                                await addons.syncFromAccount(
-                                    auth: auth,
-                                    profileID: profile.profileIndex
-                                )
-                            }
+                // One row per profile; switching goes through the profile
+                // gateway so PIN-locked profiles still ask for their PIN
+                // (selecting here used to switch without it).
+                ForEach(profiles.profiles) { profile in
+                    let isActive = profile.profileIndex == profiles.activeProfileID
+                    HStack(spacing: 16) {
+                        Label {
+                            Text(profile.name.tvSafe).lineLimit(1)
+                        } icon: {
+                            Image(systemName: isActive ? "checkmark.circle.fill" : "person.circle")
                         }
-                        .focused(focus, equals: .profile(profile.profileIndex))
+                        .font(.headline)
+                        if profiles.isPinEnabled(profile.profileIndex) {
+                            Image(systemName: "lock.fill")
+                                .foregroundStyle(NuvioDesignTokens.Colors.secondaryText)
+                                .accessibilityLabel("PIN protected")
+                        }
+                        if isActive {
+                            Text("Active")
+                                .nuvioTextStyle(.metadata)
+                                .foregroundStyle(NuvioDesignTokens.Colors.secondaryText)
+                        }
+                        Spacer()
                         NuvioButton(
                             title: "Edit",
                             symbol: "pencil.circle",
                             action: { editingProfile = profile }
                         )
-                        .frame(minWidth: 170)
+                        .frame(width: 200)
+                        .focused(focus, equals: .profile(profile.profileIndex))
+                    }
+                }
+                HStack(spacing: 16) {
+                    if profiles.profiles.count > 1 {
+                        NuvioButton(
+                            title: "Switch Profile",
+                            symbol: "person.2.circle",
+                            action: { NotificationCenter.default.post(name: .nuvioShowProfileGateway, object: nil) }
+                        )
+                        .frame(width: 320)
                     }
                     if auth.session != nil, profiles.profiles.count < TVProfile.maxProfiles {
                         NuvioButton(
@@ -117,9 +133,13 @@ struct SettingsAccountSection: View {
                             symbol: "plus.circle",
                             action: { showsAddProfile = true }
                         )
-                        .frame(minWidth: 240)
+                        .frame(width: 280)
                     }
                 }
+                // Full-width section so moving down from the trailing Edit
+                // buttons reaches these leading actions.
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .focusSection()
             }
         }
     }

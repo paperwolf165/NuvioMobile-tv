@@ -68,7 +68,7 @@ public struct DiscoverParityView: View {
                 }
                 gridContent
             }
-            .padding(.horizontal, NuvioDesignTokens.Spacing.Screen.overscanHorizontal)
+            .padding(.horizontal, NuvioDesignTokens.Spacing.Screen.horizontal)
             .padding(.vertical, NuvioDesignTokens.Spacing.lg)
         }
     }

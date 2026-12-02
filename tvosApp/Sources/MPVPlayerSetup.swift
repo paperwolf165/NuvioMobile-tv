@@ -101,6 +101,8 @@ extension MPVPlayerController {
         let customizeAss = UserDefaults.standard.string(forKey: "nuvio.tv.settings.v2.playback.subtitleCustomizeAss") == "t:1"
         setOption(mpv, "sub-ass-override", customizeAss ? "force" : "no")
         setOption(mpv, "embeddedfonts", "yes")
+        setOption(mpv, "sub-use-margins", "yes")
+        setOption(mpv, "sub-ass-force-margins", "yes")
         setOption(mpv, "sub-ass-hinting", "none")
         setOption(mpv, "sub-ass-shaper", "complex")
         let audio = Self.storedSetting("playback.preferredAudioLanguage") ?? "device"

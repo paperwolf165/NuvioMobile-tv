@@ -81,6 +81,7 @@ struct PlayerControlStrip: View {
             onInteraction()
         }
         .onChange(of: focusedAction) { _, focused in
+            onInteraction()
             onFocusChanged(focused != nil)
         }
         .onAppear {

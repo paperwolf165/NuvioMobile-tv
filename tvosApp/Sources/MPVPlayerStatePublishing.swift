@@ -22,6 +22,12 @@ extension MPVPlayerController {
             mpv_get_property(mpv, "seeking", MPV_FORMAT_FLAG, &seeking)
             let isPaused = paused != 0
             let isLoading = cachePaused != 0 || seeking != 0
+            var subtitleCodec = ""
+            if let raw = mpv_get_property_string(mpv, "current-tracks/sub/codec") {
+                subtitleCodec = String(cString: raw)
+                mpv_free(raw)
+            }
+            let subtitleIsAss = subtitleCodec == "ass" || subtitleCodec == "ssa"
 #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-audit-sid"),
                let raw = mpv_get_property_string(mpv, "sub-text") {
@@ -35,6 +41,7 @@ extension MPVPlayerController {
             Task { @MainActor [weak self] in
                 self?.session.update(position: position, duration: duration)
                 self?.session.update(paused: isPaused, loading: isLoading)
+                self?.setSelectedSubtitleIsAss(subtitleIsAss)
             }
         }
     }

@@ -86,9 +86,10 @@ struct SettingsView: View {
                     SettingsDetailHeader(title: page.title, subtitle: page.subtitle)
                     pageContent
                 }
-                .padding(.horizontal, 64)
-                .padding(.vertical, 56)
-                .frame(maxWidth: 1240, alignment: .leading)
+                .padding(.leading, 48)
+                .padding(.trailing, NuvioDesignTokens.Spacing.Screen.horizontal)
+                .padding(.vertical, 40)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .id(page)
             }
             .focusSection()
@@ -123,10 +124,10 @@ struct SettingsView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 56)
-        .padding(.leading, 56)
+        .padding(.vertical, 40)
+        .padding(.leading, NuvioDesignTokens.Spacing.Screen.horizontal - 24)
         .padding(.trailing, 20)
-        .frame(width: 520, alignment: .topLeading)
+        .frame(width: 440, alignment: .topLeading)
         .focusSection()
         .onChange(of: railFocus) { _, focused in
             guard let focused else { return }

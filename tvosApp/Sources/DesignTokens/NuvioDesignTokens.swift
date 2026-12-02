@@ -82,7 +82,8 @@ public enum NuvioDesignTokens {
         public static let huge: CGFloat = 56
 
         public enum Screen {
-            public static let horizontal: CGFloat = 80
+            /// Android 52dp at 2x (screens ignore the tvOS safe area).
+            public static let horizontal: CGFloat = 104
             public static let vertical: CGFloat = 48
             public static let compactHorizontal: CGFloat = 64
             public static let compactVertical: CGFloat = 36
@@ -91,7 +92,7 @@ public enum NuvioDesignTokens {
         }
 
         public enum Rail {
-            public static let horizontalPadding: CGFloat = 80
+            public static let horizontalPadding: CGFloat = 104
             public static let verticalPadding: CGFloat = 10
             public static let rowGap: CGFloat = 40
             public static let itemGap: CGFloat = 22
@@ -232,7 +233,7 @@ public enum NuvioDesignTokens {
     }
 
     public enum Layout {
-        public static let safeHorizontal: CGFloat = 80
+        public static let safeHorizontal: CGFloat = 104
         public static let safeVertical: CGFloat = 48
         public static let compactSafeHorizontal: CGFloat = 64
         public static let compactSafeVertical: CGFloat = 36

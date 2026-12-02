@@ -68,8 +68,9 @@ public struct AddonManagerView: View {
                     .padding(.top, NuvioDesignTokens.Spacing.xl)
                 }
             }
-            .padding(NuvioDesignTokens.Spacing.Screen.horizontal)
-            .padding(.vertical, NuvioDesignTokens.Spacing.Screen.vertical)
+            // Android 52dp side edge, 24dp top (no doubled margins).
+            .padding(.horizontal, NuvioDesignTokens.Spacing.Screen.horizontal)
+            .padding(.vertical, NuvioDesignTokens.Spacing.xl)
         }
         .confirmationDialog(
             "Remove \(pendingRemoval?.displayName ?? "addon")?",

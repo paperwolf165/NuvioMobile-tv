@@ -521,4 +521,5 @@ private struct ModernHeroLogo: View {
 extension Notification.Name {
     /// Posted when Home should take focus (e.g. after profile selection).
     static let nuvioFocusHomeContent = Notification.Name("nuvio.tv.focusHomeContent")
+    static let nuvioShowProfileGateway = Notification.Name("nuvio.tv.showProfileGateway")
 }

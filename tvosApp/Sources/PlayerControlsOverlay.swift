@@ -28,16 +28,19 @@ struct PlayerControlsOverlay: View {
                 Spacer()
                 bottomControls
             }
-            .padding(.horizontal, 72)
+            // Android player chrome sits 52dp from the screen edges.
+            .padding(.horizontal, NuvioDesignTokens.Spacing.Screen.horizontal)
             .padding(.top, 52)
             .padding(.bottom, 48)
         }
+        .ignoresSafeArea(.container, edges: .horizontal)
         .defaultFocus($focus, .timeline)
         .onAppear { scrubPosition = session.position }
         .onChange(of: session.position) { _, position in
             scrubPosition = position
         }
         .onChange(of: focus) { _, newValue in
+            onInteraction()
             onOwnFocusChanged(newValue != nil && newValue != .timeline)
         }
     }

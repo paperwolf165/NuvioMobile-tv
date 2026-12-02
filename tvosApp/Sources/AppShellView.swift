@@ -71,19 +71,19 @@ struct AppShellView: View {
                     )
                 }
                 Tab("Discover", systemImage: "safari", value: .discover) {
-                    DiscoverView(onSelect: showDetails)
+                    DiscoverView(onSelect: showDetails).nuvioScreenEdges()
                 }
                 Tab("Search", systemImage: "magnifyingglass", value: .search, role: .search) {
                     SearchView(onSelect: showDetails)
                 }
                 Tab("Library", systemImage: "rectangle.stack", value: .library) {
-                    LibraryView(onSelect: showDetails)
+                    LibraryView(onSelect: showDetails).nuvioScreenEdges()
                 }
                 Tab("Addons", systemImage: "puzzlepiece.extension", value: .addons) {
-                    AddonsView()
+                    AddonsView().nuvioScreenEdges()
                 }
                 Tab("Settings", systemImage: "gearshape", value: .settings) {
-                    SettingsView()
+                    SettingsView().nuvioScreenEdges()
                 }
             }
             .tabViewStyle(.sidebarAdaptable)
@@ -95,15 +95,15 @@ struct AppShellView: View {
             .navigationDestination(for: AppRoute.self) { route in
                 switch route {
                 case .details(let summary):
-                    DetailsView(summary: summary)
+                    DetailsView(summary: summary).nuvioScreenEdges()
                 case .catalog(let listing):
-                    CatalogGridScreen(listing: listing, onSelect: showDetails)
+                    CatalogGridScreen(listing: listing, onSelect: showDetails).nuvioScreenEdges()
                 case .folder(let collection, let folderID):
                     if let folder = collection.folders.first(where: { $0.id == folderID }) {
                         FolderDetailView(collection: collection, folder: folder, onSelect: showDetails)
                     }
                 case .collection(let collection):
-                    CollectionDetailView(collection: collection, onSelect: showDetails)
+                    CollectionDetailView(collection: collection, onSelect: showDetails).nuvioScreenEdges()
                 case .player(let route):
                     PlayerView(route: route)
                 }
@@ -130,6 +130,9 @@ struct AppShellView: View {
             // and watched items for the newly selected profile.
             guard authStore.session != nil else { return }
             Task { await libraryStore.syncFromAccount(auth: authStore, profileID: profileID) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .nuvioShowProfileGateway)) { _ in
+            showProfileGateway = true
         }
         .task(id: deepLinkStore.pending) {
             guard let deepLink = deepLinkStore.pending else { return }
@@ -281,4 +284,14 @@ enum AppRoute: Hashable {
 
 enum AppSection: String, Hashable {
     case home, discover, search, library, addons, settings
+}
+
+extension View {
+    /// Android lays screens out 52dp from the edge of the display. tvOS adds
+    /// its own 80pt safe-area margin on top of each screen's padding, which
+    /// left content ~160pt in; drop the horizontal safe area so the shared
+    /// screen padding (104pt = 52dp) is measured from the screen edge.
+    func nuvioScreenEdges() -> some View {
+        ignoresSafeArea(.container, edges: .horizontal)
+    }
 }

@@ -10,6 +10,25 @@ final class MPVPlayerController: UIViewController {
     var wakeupBox: Unmanaged<MPVWakeupBox>?
     var baseSubtitlePosition = 100.0
     var subtitlesLifted = false
+    var subtitleMarginY: Int64 = 0
+    var customizeAss = UserDefaults.standard.string(forKey: "nuvio.tv.settings.v2.playback.subtitleCustomizeAss") == "t:1"
+    var subtitleScale = 1.0
+    /// The selected subtitle track is ASS/SSA (polled with progress).
+    var selectedSubtitleIsAss = false
+
+    /// Android `applyAssSubtitleOverride`: "no" keeps native ASS styling,
+    /// "scale" applies a non-default size, "force" restyles (Customize ASS).
+    var baseAssOverride: String {
+        if customizeAss { return "force" }
+        guard selectedSubtitleIsAss else { return "no" }
+        return abs(subtitleScale - 1.0) > 0.001 ? "scale" : "no"
+    }
+
+    func setSelectedSubtitleIsAss(_ isAss: Bool) {
+        guard let mpv, isAss != selectedSubtitleIsAss else { return }
+        selectedSubtitleIsAss = isAss
+        applySubtitlePlacement(mpv)
+    }
     private var progressTimer: Timer?
     private var pendingURL: URL?
     private var pendingStartPosition: Double?
@@ -36,6 +55,9 @@ final class MPVPlayerController: UIViewController {
         view.backgroundColor = .black
         configureLayer()
         setupMPV()
+        // Android applies the saved subtitle style as the player starts.
+        applySubtitleStyle(SubtitleStyleSettingsStore().options)
+        setSubtitleLift(session.subtitlesLifted)
         let trackpadWake = UIPanGestureRecognizer(target: self, action: #selector(wakeControlsFromGesture))
         trackpadWake.cancelsTouchesInView = false
         view.addGestureRecognizer(trackpadWake)
@@ -212,13 +234,28 @@ final class MPVPlayerController: UIViewController {
     /// Android `NuvioMpvSurfaceView.applySubtitleStyle`: scale, geometry,
     /// border style, colors, and the SDH filter, property for property.
     /// Android keeps subtitles above the player controls while they show.
-    static let liftedSubtitlePosition = 78.0
+    /// The control strip and seek bar take the bottom ~24% of the screen.
+    static let liftedSubtitlePosition = 74.0
 
     func setSubtitleLift(_ lifted: Bool) {
         guard let mpv, lifted != subtitlesLifted else { return }
         subtitlesLifted = lifted
-        var position = lifted ? min(baseSubtitlePosition, Self.liftedSubtitlePosition) : baseSubtitlePosition
+        applySubtitlePlacement(mpv)
+    }
+
+    /// libass ignores sub-pos for native ASS tracks when the override is
+    /// "no", so ASS (anime) subtitles stayed under the controls (Android has
+    /// the same gap). While lifted, "yes" moves them up and keeps the file's
+    /// own fonts and colors; "scale" and "force" already honor sub-pos, and
+    /// switching away from "scale" would drop the size and make lines jump.
+    private func applySubtitlePlacement(_ mpv: OpaquePointer) {
+        let override = subtitlesLifted && baseAssOverride == "no" ? "yes" : baseAssOverride
+        mpv_set_property_string(mpv, "sub-ass-override", override)
+        var position = baseAssOverride == "scale" && !subtitlesLifted ? 100.0 : baseSubtitlePosition
+        if subtitlesLifted { position = min(position, Self.liftedSubtitlePosition) }
         mpv_set_property(mpv, "sub-pos", MPV_FORMAT_DOUBLE, &position)
+        var marginY: Int64 = baseAssOverride == "scale" ? 0 : subtitleMarginY
+        mpv_set_property(mpv, "sub-margin-y", MPV_FORMAT_INT64, &marginY)
     }
 
     func applySubtitleStyle(_ style: SubtitleStyleOptions) {
@@ -235,9 +272,9 @@ final class MPVPlayerController: UIViewController {
         let normalized = Double(clampedOffset - offsetRange.lowerBound)
             / Double(offsetRange.upperBound - offsetRange.lowerBound)
         // MPV_SUB_POS_AT_BOTTOM 103.4 .. MPV_SUB_POS_AT_TOP 72.4.
-        var subPos = 103.4 - normalized * (103.4 - 72.4)
+        let subPos = 103.4 - normalized * (103.4 - 72.4)
         // MPV_SUB_MARGIN_Y_MIN 0 .. MAX 60.
-        var subMarginY: Int64 = Int64(normalized * 60)
+        let subMarginY = Int64(normalized * 60)
         let outlineSize: Double = style.outlineEnabled
             ? Double(min(max(style.outlineWidth, 1), 6))
             : 0
@@ -247,10 +284,11 @@ final class MPVPlayerController: UIViewController {
         var shadowOffset: Double = backgroundAlpha > 0 ? 5.0 : 0.0
 
         mpv_set_property(mpv, "sub-scale", MPV_FORMAT_DOUBLE, &scale)
+        customizeAss = UserDefaults.standard.string(forKey: "nuvio.tv.settings.v2.playback.subtitleCustomizeAss") == "t:1"
+        subtitleScale = scale
         baseSubtitlePosition = subPos
-        if subtitlesLifted { subPos = min(subPos, Self.liftedSubtitlePosition) }
-        mpv_set_property(mpv, "sub-pos", MPV_FORMAT_DOUBLE, &subPos)
-        mpv_set_property(mpv, "sub-margin-y", MPV_FORMAT_INT64, &subMarginY)
+        subtitleMarginY = subMarginY
+        applySubtitlePlacement(mpv)
         mpv_set_property(mpv, "sub-shadow-offset", MPV_FORMAT_DOUBLE, &shadowOffset)
         mpv_set_property_string(mpv, "sub-bold", style.bold ? "yes" : "no")
         mpv_set_property_string(mpv, "sub-outline-size", String(Int(outlineSize)))

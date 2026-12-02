@@ -33,7 +33,8 @@ struct CollectionDetailView: View {
                 .frame(width: 320)
                 content
             }
-            .padding(48)
+            .padding(.horizontal, NuvioDesignTokens.Spacing.Screen.horizontal)
+            .padding(.vertical, 48)
         }
         .navigationTitle(collection.title.tvSafe)
         .task(id: selectedFolder?.id) { await loadSelectedFolder() }
