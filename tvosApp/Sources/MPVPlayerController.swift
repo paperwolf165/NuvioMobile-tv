@@ -8,6 +8,8 @@ final class MPVPlayerController: UIViewController {
     let eventQueue = DispatchQueue(label: "nuvio.tv.mpv.events", qos: .userInitiated)
     var mpv: OpaquePointer?
     var wakeupBox: Unmanaged<MPVWakeupBox>?
+    var baseSubtitlePosition = 100.0
+    var subtitlesLifted = false
     private var progressTimer: Timer?
     private var pendingURL: URL?
     private var pendingStartPosition: Double?
@@ -209,6 +211,16 @@ final class MPVPlayerController: UIViewController {
 
     /// Android `NuvioMpvSurfaceView.applySubtitleStyle`: scale, geometry,
     /// border style, colors, and the SDH filter, property for property.
+    /// Android keeps subtitles above the player controls while they show.
+    static let liftedSubtitlePosition = 78.0
+
+    func setSubtitleLift(_ lifted: Bool) {
+        guard let mpv, lifted != subtitlesLifted else { return }
+        subtitlesLifted = lifted
+        var position = lifted ? min(baseSubtitlePosition, Self.liftedSubtitlePosition) : baseSubtitlePosition
+        mpv_set_property(mpv, "sub-pos", MPV_FORMAT_DOUBLE, &position)
+    }
+
     func applySubtitleStyle(_ style: SubtitleStyleOptions) {
         guard let mpv else { return }
 #if DEBUG
@@ -235,6 +247,8 @@ final class MPVPlayerController: UIViewController {
         var shadowOffset: Double = backgroundAlpha > 0 ? 5.0 : 0.0
 
         mpv_set_property(mpv, "sub-scale", MPV_FORMAT_DOUBLE, &scale)
+        baseSubtitlePosition = subPos
+        if subtitlesLifted { subPos = min(subPos, Self.liftedSubtitlePosition) }
         mpv_set_property(mpv, "sub-pos", MPV_FORMAT_DOUBLE, &subPos)
         mpv_set_property(mpv, "sub-margin-y", MPV_FORMAT_INT64, &subMarginY)
         mpv_set_property(mpv, "sub-shadow-offset", MPV_FORMAT_DOUBLE, &shadowOffset)

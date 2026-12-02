@@ -18,6 +18,11 @@ final class RemoteDriverTests: XCTestCase {
         let script = env["NUVIO_SCRIPT"] ?? "w3 shot:home"
         let shots = env["NUVIO_SHOTS"].map(URL.init(fileURLWithPath:))
         let app = XCUIApplication()
+        // A real Apple TV may be asleep: a remote press wakes it.
+        if env["NUVIO_WAKE"] == "1" {
+            XCUIRemote.shared.press(.menu)
+            Thread.sleep(forTimeInterval: 4)
+        }
         if env["NUVIO_ATTACH"] == "1" {
             app.activate()
         } else {
@@ -28,6 +33,11 @@ final class RemoteDriverTests: XCTestCase {
         for raw in script.split(separator: " ").map(String.init) {
             if raw.hasPrefix("shot:") {
                 save(XCUIScreen.main.screenshot(), name: String(raw.dropFirst(5)), to: shots)
+                continue
+            }
+            if raw.hasPrefix("type:") {
+                // Text for the focused field; "_" stands for a space.
+                app.typeText(String(raw.dropFirst(5)).replacingOccurrences(of: "_", with: " "))
                 continue
             }
             if raw == "hold:s" {

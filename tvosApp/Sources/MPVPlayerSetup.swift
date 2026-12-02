@@ -77,15 +77,32 @@ extension MPVPlayerController {
         // Track choice follows the Playback settings like Android: preferred
         // (then secondary) subtitle and audio languages, falling back to
         // default-flagged tracks. "none" turns subtitles off.
-        let subtitle = Self.storedSetting("playback.preferredSubtitleLanguage") ?? "en"
+        // Android values: a language code, "device" (system language),
+        // "forced" (forced tracks only) or "none" (then the secondary).
+        let preferred = Self.storedSetting("playback.preferredSubtitleLanguage") ?? "en"
         let secondary = Self.storedSetting("playback.secondarySubtitleLanguage")
-        if subtitle == "none" || subtitle == "off" {
-            setOption(mpv, "sid", "no")
+        let codes = [preferred, secondary].compactMap { $0 }.compactMap(Self.resolvedLanguage)
+        let wantsForced = preferred == "forced" || secondary == "forced"
+            || UserDefaults.standard.string(forKey: "nuvio.tv.settings.v2.playback.useForcedSubtitles") != "t:0"
+        if codes.isEmpty {
+            if wantsForced {
+                setOption(mpv, "subs-fallback-forced", "always")
+            } else {
+                setOption(mpv, "sid", "no")
+            }
         } else {
-            let codes = [subtitle, secondary].compactMap { $0 }.filter { $0 != "none" }
             setOption(mpv, "slang", codes.flatMap(Self.languageCodes).joined(separator: ","))
             setOption(mpv, "subs-fallback", "default")
+            setOption(mpv, "subs-fallback-forced", wantsForced ? "yes" : "no")
         }
+        // ASS/SSA (anime): keep the file's own fonts, sizes and positions
+        // unless the user opted into restyling (Android subtitle_customize_ass).
+        // Embedded fonts from the MKV are loaded by default.
+        let customizeAss = UserDefaults.standard.string(forKey: "nuvio.tv.settings.v2.playback.subtitleCustomizeAss") == "t:1"
+        setOption(mpv, "sub-ass-override", customizeAss ? "force" : "no")
+        setOption(mpv, "embeddedfonts", "yes")
+        setOption(mpv, "sub-ass-hinting", "none")
+        setOption(mpv, "sub-ass-shaper", "complex")
         let audio = Self.storedSetting("playback.preferredAudioLanguage") ?? "device"
         let audioCodes = audio == "device" || audio == "system"
             ? Self.languageCodes(Locale.current.language.languageCode?.identifier ?? "en")
@@ -176,6 +193,15 @@ extension MPVPlayerController {
         guard let raw = UserDefaults.standard.string(forKey: "nuvio.tv.settings.v2.\(id)"),
               raw.hasPrefix("o:") else { return nil }
         return String(raw.dropFirst(2))
+    }
+
+    /// Resolves Android's special subtitle language values to a code.
+    static func resolvedLanguage(_ value: String) -> String? {
+        switch value.lowercased() {
+        case "none", "off", "forced", "": return nil
+        case "device", "system": return Locale.current.language.languageCode?.identifier ?? "en"
+        default: return value
+        }
     }
 
     /// mpv matches track languages literally; tracks use 2- or 3-letter

@@ -29,6 +29,11 @@ final class ProfileSettingsSync: ObservableObject {
         Mapping(settingID: "playback.osdClock", feature: "player_settings", key: "osd_clock_enabled"),
         Mapping(settingID: "playback.skipIntroButton", feature: "player_settings", key: "skip_intro_enabled"),
         Mapping(settingID: "playback.parentalGuide", feature: "player_settings", key: "parental_guide_enabled"),
+        Mapping(settingID: "playback.showOnlyPreferredSubtitleLanguages", feature: "player_settings", key: "subtitle_show_only_preferred_languages"),
+        Mapping(settingID: "playback.subtitleCustomizeAss", feature: "player_settings", key: "subtitle_customize_ass"),
+        Mapping(settingID: "playback.useForcedSubtitles", feature: "player_settings", key: "subtitle_use_forced_subtitles"),
+        // Text setting (Android stores the language code as a string).
+        Mapping(settingID: "playback.preferredSubtitleLanguage", feature: "player_settings", key: "subtitle_preferred_language"),
         Mapping(settingID: "layout.modernLandscapePosters", feature: "layout_settings", key: "modern_landscape_posters_enabled"),
         Mapping(settingID: "layout.modernHeroFullScreenBackdrop", feature: "layout_settings", key: "modern_hero_full_screen_backdrop"),
         Mapping(settingID: "layout.classicFocusGradient", feature: "layout_settings", key: "classic_focus_gradient_enabled"),
@@ -58,10 +63,15 @@ final class ProfileSettingsSync: ObservableObject {
 
     /// Records a settings change made on this Apple TV and schedules a push.
     func noteLocalChange(_ change: NuvioSettingsChange) {
-        guard Self.mappings.contains(where: { $0.settingID == change.settingID }),
-              case .toggle(let enabled) = change.value else { return }
+        guard Self.mappings.contains(where: { $0.settingID == change.settingID }) else { return }
+        let encoded: String
+        switch change.value {
+        case .toggle(let enabled): encoded = enabled ? "t:1" : "t:0"
+        case .option(let id): encoded = "o:\(id)"
+        default: return
+        }
         var pending = loadPending()
-        pending[change.settingID] = enabled
+        pending[change.settingID] = encoded
         savePending(pending)
         schedulePush()
     }
@@ -134,14 +144,15 @@ final class ProfileSettingsSync: ObservableObject {
                 return
             }
             var features = originalFeatures
-            var applied: [String: Bool] = [:]
+            var applied: [String: String] = [:]
             for mapping in Self.mappings {
                 guard let value = pending[mapping.settingID] else { continue }
                 // Only edit a settings group Android TV already saved. A new
                 // group holding just this key would make Android TV clear the
                 // rest of that group on its next pull.
                 guard var feature = originalFeatures[mapping.feature] as? [String: Any] else { continue }
-                feature[mapping.key] = ["type": "boolean", "value": value]
+                guard let entry = Self.encodedEntry(value) else { continue }
+                feature[mapping.key] = entry
                 features[mapping.feature] = feature
                 applied[mapping.settingID] = value
             }
@@ -203,9 +214,8 @@ final class ProfileSettingsSync: ObservableObject {
         for mapping in Self.mappings where pending[mapping.settingID] == nil {
             guard let feature = features[mapping.feature] as? [String: Any],
                   let entry = feature[mapping.key] as? [String: Any],
-                  let value = entry["value"] as? Bool else { continue }
+                  let encoded = Self.localValue(entry) else { continue }
             let key = Self.settingsPrefix + mapping.settingID
-            let encoded = value ? "t:1" : "t:0"
             if defaults.string(forKey: key) != encoded {
                 defaults.set(encoded, forKey: key)
                 changed.insert(mapping.settingID)
@@ -219,11 +229,33 @@ final class ProfileSettingsSync: ObservableObject {
 
     private var pendingKey: String { "\(Self.pendingPrefix)\(profileID)" }
 
-    private func loadPending() -> [String: Bool] {
-        defaults.dictionary(forKey: pendingKey) as? [String: Bool] ?? [:]
+    /// Pending values in the local settings encoding ("t:1", "o:en").
+    private func loadPending() -> [String: String] {
+        let raw = defaults.dictionary(forKey: pendingKey) ?? [:]
+        return raw.compactMapValues { value in
+            if let text = value as? String { return text }
+            if let flag = value as? Bool { return flag ? "t:1" : "t:0" }
+            return nil
+        }
     }
 
-    private func savePending(_ pending: [String: Bool]) {
+    /// Local encoding -> Android preference entry.
+    private static func encodedEntry(_ encoded: String) -> [String: Any]? {
+        if encoded == "t:1" || encoded == "t:0" { return ["type": "boolean", "value": encoded == "t:1"] }
+        if encoded.hasPrefix("o:") { return ["type": "string", "value": String(encoded.dropFirst(2))] }
+        return nil
+    }
+
+    /// Android preference entry -> local encoding.
+    private static func localValue(_ entry: [String: Any]) -> String? {
+        switch entry["type"] as? String {
+        case "boolean": return (entry["value"] as? Bool).map { $0 ? "t:1" : "t:0" }
+        case "string": return (entry["value"] as? String)?.trimmedNonEmpty.map { "o:\($0)" }
+        default: return nil
+        }
+    }
+
+    private func savePending(_ pending: [String: String]) {
         if pending.isEmpty {
             defaults.removeObject(forKey: pendingKey)
         } else {

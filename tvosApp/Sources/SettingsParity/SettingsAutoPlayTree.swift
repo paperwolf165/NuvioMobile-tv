@@ -49,6 +49,14 @@ public enum NuvioAutoPlayBufferTree {
                 value: .toggle(state.showOnlyPreferredSubtitleLanguages)
             ),
             NuvioSetting(
+                id: "playback.subtitleCustomizeAss",
+                title: "Customize ASS/SSA subtitles",
+                subtitle: "Apply your subtitle style to anime ASS subtitles instead of their own styling",
+                systemImage: "textformat",
+                kind: .toggle,
+                value: .toggle(state.subtitleCustomizeAss)
+            ),
+            NuvioSetting(
                 id: "playback.stripSdh",
                 title: "Strip SDH",
                 subtitle: "Remove sound and music captions",

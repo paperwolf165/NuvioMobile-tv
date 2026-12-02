@@ -144,6 +144,9 @@ struct PlayerView: View {
             .padding(.leading, 72)
             .padding(.bottom, chrome.isControlsVisible ? 250 : 96)
             .animation(.easeInOut(duration: 0.25), value: chrome.isControlsVisible)
+            .onChange(of: chrome.isControlsVisible) { _, visible in
+                session.setSubtitleLift(visible)
+            }
             if let error = session.errorMessage {
                 PlayerErrorView(message: error) { dismiss() }
             }

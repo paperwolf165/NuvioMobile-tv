@@ -247,6 +247,16 @@ struct DetailsView: View {
         )
     }
 
+    /// Android starts series at S1 E1 (or the lowest regular season), never
+    /// the specials (season 0) that some addons list first.
+    static func firstRegularEpisode(_ videos: [StremioVideo]) -> StremioVideo? {
+        videos
+            .filter { ($0.season ?? 0) > 0 }
+            .min { lhs, rhs in
+                (lhs.season ?? 0, lhs.episode ?? 0) < (rhs.season ?? 0, rhs.episode ?? 0)
+            }
+    }
+
     private func reload() {
         Task { await loadDetail() }
     }
@@ -268,7 +278,7 @@ struct DetailsView: View {
                     video.id == record.videoID ||
                         (video.season == record.season && video.episode == record.episode)
                 }
-            } ?? loaded.videos.first
+            } ?? Self.firstRegularEpisode(loaded.videos) ?? loaded.videos.first
             selectedSeason = selectedVideo?.season
             await loadSimilarItems()
         } catch {

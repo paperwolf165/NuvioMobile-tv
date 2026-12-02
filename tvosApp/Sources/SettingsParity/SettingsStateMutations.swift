@@ -137,6 +137,8 @@ public extension NuvioSettingsState {
             applyToggle(change, to: \.useForcedSubtitles)
         case "playback.showOnlyPreferredSubtitleLanguages":
             applyToggle(change, to: \.showOnlyPreferredSubtitleLanguages)
+        case "playback.subtitleCustomizeAss":
+            applyToggle(change, to: \.subtitleCustomizeAss)
         case "playback.stripSdh":
             applyToggle(change, to: \.stripSdh)
         case "playback.subtitleSize":

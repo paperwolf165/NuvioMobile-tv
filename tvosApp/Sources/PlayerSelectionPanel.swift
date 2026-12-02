@@ -112,6 +112,47 @@ struct PlayerSelectionPanel: View {
         }
     }
 
+    /// Android "Show Only Preferred Languages": hide subtitle tracks whose
+    /// language is not the preferred or secondary subtitle language.
+    /// Untagged tracks stay visible so nothing becomes unreachable.
+    /// Android lists the preferred (then secondary) language first.
+    static func preferredFirst<T, L>(_ tracks: [T], language: KeyPath<T, L>) -> [T] {
+        let order = [MPVPlayerController.storedSetting("playback.preferredSubtitleLanguage") ?? "en",
+                     MPVPlayerController.storedSetting("playback.secondarySubtitleLanguage")]
+            .compactMap { $0 }.compactMap(MPVPlayerController.resolvedLanguage)
+            .map { Set(MPVPlayerController.languageCodes($0)) }
+        func rank(_ track: T) -> Int {
+            let raw = (track[keyPath: language] as? String) ?? ((track[keyPath: language] as? String?) ?? nil)
+            guard let code = raw?.lowercased() else { return order.count }
+            return order.firstIndex { $0.contains(code) || $0.contains(String(code.prefix(2))) } ?? order.count
+        }
+        return tracks.enumerated().sorted { lhs, rhs in
+            let l = rank(lhs.element), r = rank(rhs.element)
+            return l != r ? l < r : lhs.offset < rhs.offset
+        }.map(\.element)
+    }
+
+    static func isAllowed(language: String?) -> Bool {
+        guard UserDefaults.standard.string(forKey: "nuvio.tv.settings.v2.playback.showOnlyPreferredSubtitleLanguages") == "t:1" else {
+            return true
+        }
+        let preferred = MPVPlayerController.storedSetting("playback.preferredSubtitleLanguage") ?? "en"
+        let secondary = MPVPlayerController.storedSetting("playback.secondarySubtitleLanguage")
+        let allowed = Set([preferred, secondary].compactMap { $0 }
+            .compactMap(MPVPlayerController.resolvedLanguage)
+            .flatMap(MPVPlayerController.languageCodes))
+        guard !allowed.isEmpty else { return true }
+        guard let raw = language?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !raw.isEmpty,
+              raw != "und", raw != "unknown" else { return true }
+        let codes = Set(MPVPlayerController.languageCodes(raw) + [raw])
+        if !codes.isDisjoint(with: allowed) { return true }
+        // Names like "English" or "English (SDH)".
+        return allowed.contains { code in
+            let name = Locale(identifier: "en").localizedString(forLanguageCode: code)?.lowercased() ?? code
+            return raw.hasPrefix(name)
+        }
+    }
+
     private var subtitleSelectionPanel: some View {
         ScrollView {
             LazyVStack(spacing: 12) {
@@ -127,7 +168,7 @@ struct PlayerSelectionPanel: View {
 
                 if !session.subtitleTracks.isEmpty {
                     sectionHeader("Built-in Tracks")
-                    ForEach(session.subtitleTracks) { track in
+                    ForEach(Self.preferredFirst(session.subtitleTracks.filter { Self.isAllowed(language: $0.language) || $0.isSelected }, language: \.language)) { track in
                         row(
                             track.displayName,
                             subtitle: track.language?.uppercased(),
@@ -142,7 +183,7 @@ struct PlayerSelectionPanel: View {
 
                 if !externalSubtitleTracks.isEmpty {
                     sectionHeader("Addon Subtitles")
-                    ForEach(externalSubtitleTracks) { track in
+                    ForEach(Self.preferredFirst(externalSubtitleTracks.filter { Self.isAllowed(language: $0.language) }, language: \.language)) { track in
                         row(
                             track.language.capitalized,
                             subtitle: track.addonName,

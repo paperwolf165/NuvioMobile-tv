@@ -65,6 +65,10 @@ final class MPVPlaybackSession: ObservableObject {
     /// Applies the parity subtitle style (Android `SubtitleStyleOptions`)
     /// through the controller; named distinctly to avoid colliding with the
     /// session facade below.
+    func setSubtitleLift(_ lifted: Bool) {
+        controller?.setSubtitleLift(lifted)
+    }
+
     func controllerApplySubtitleStyle(_ style: SubtitleStyleOptions) {
         controller?.applySubtitleStyle(style)
     }

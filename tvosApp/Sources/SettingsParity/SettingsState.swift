@@ -155,6 +155,8 @@ public struct NuvioSettingsState: Equatable, Sendable {
     public var secondaryPreferredSubtitleLanguage: String?
     public var useForcedSubtitles = false
     public var showOnlyPreferredSubtitleLanguages = false
+    /// Android `subtitle_customize_ass`: off keeps ASS/SSA styling native.
+    public var subtitleCustomizeAss = false
     public var stripSdh = false
     public var subtitleSizePercent = 120
     public var subtitleVerticalOffsetPercent = 5
