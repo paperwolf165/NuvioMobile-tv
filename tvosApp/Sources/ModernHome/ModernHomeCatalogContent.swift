@@ -25,6 +25,7 @@ struct ModernHomeCatalogContent: View {
     let onPrefetchCatalog: (String) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnvironmentObject private var homePreferences: HomePreferencesStore
     @StateObject private var enrichment = HeroEnrichmentStore()
     @State private var heroSummary: MetaSummary?
     @State private var heroPage: HeroItem?
@@ -138,40 +139,43 @@ struct ModernHomeCatalogContent: View {
                             personalRow(title: "Upcoming", items: upcoming, key: "upcoming", claimsFocus: continueWatching.isEmpty)
                         }
                     }
-                    ForEach(collections) { collection in
-                        rowContainer(key: "collection_\(collection.id)") {
-                            CatalogCollectionRail(
-                                collection: collection,
-                                leadingInset: ModernHomeMetrics.rowLeading,
-                                claimsInitialFocus: continueWatching.isEmpty && upcoming.isEmpty && collection.id == collections.first?.id,
-                                onOpen: { onOpenCollection(collection) },
-                                onOpenFolder: { folder in
-                                    var target = collection
-                                    target.openFolderID = folder.id
-                                    onOpenCollection(target)
-                                },
-                                onFocus: { focusRow("collection_\(collection.id)") }
-                            )
-                        }
-                    }
-                    ForEach(presentation.catalogRows) { row in
-                        rowContainer(key: row.id) {
-                            ModernRailRow(
-                                section: row,
-                                claimsInitialFocus: continueWatching.isEmpty && upcoming.isEmpty && collections.isEmpty
-                                    && row.id == presentation.catalogRows.first?.id,
-                                artworkProvider: artwork,
-                                onSelect: select,
-                                onFocus: { item in
-                                    focusRow(row.id)
-                                    previewHero(presentation.summary(for: item))
-                                },
-                                onOpen: {
-                                    guard let section = presentation.sectionsByID[row.id] else { return }
-                                    onOpenCatalog(section)
-                                },
-                                onPrefetch: onPrefetchCatalog
-                            )
+                    // Android orders collections and catalogs together by the
+                    // Home section order, instead of all collections first.
+                    ForEach(orderedRows) { entry in
+                        switch entry {
+                        case .collection(let collection):
+                            rowContainer(key: entry.id) {
+                                CatalogCollectionRail(
+                                    collection: collection,
+                                    leadingInset: ModernHomeMetrics.rowLeading,
+                                    claimsInitialFocus: continueWatching.isEmpty && upcoming.isEmpty && entry.id == orderedRows.first?.id,
+                                    onOpen: { onOpenCollection(collection) },
+                                    onOpenFolder: { folder in
+                                        var target = collection
+                                        target.openFolderID = folder.id
+                                        onOpenCollection(target)
+                                    },
+                                    onFocus: { focusRow(entry.id) }
+                                )
+                            }
+                        case .catalog(let row):
+                            rowContainer(key: row.id) {
+                                ModernRailRow(
+                                    section: row,
+                                    claimsInitialFocus: continueWatching.isEmpty && upcoming.isEmpty && entry.id == orderedRows.first?.id,
+                                    artworkProvider: artwork,
+                                    onSelect: select,
+                                    onFocus: { item in
+                                        focusRow(row.id)
+                                        previewHero(presentation.summary(for: item))
+                                    },
+                                    onOpen: {
+                                        guard let section = presentation.sectionsByID[row.id] else { return }
+                                        onOpenCatalog(section)
+                                    },
+                                    onPrefetch: onPrefetchCatalog
+                                )
+                            }
                         }
                     }
                 }
@@ -222,6 +226,35 @@ struct ModernHomeCatalogContent: View {
                 }
             )
         }
+    }
+
+    // MARK: Row order
+
+    enum HomeRowEntry: Identifiable {
+        case collection(TVCollection)
+        case catalog(RailSection)
+
+        var id: String {
+            switch self {
+            case .collection(let collection): return "collection_\(collection.id)"
+            case .catalog(let row): return row.id
+            }
+        }
+    }
+
+    /// Collections and catalog rows merged in the user's Home order
+    /// (HomeCatalogPreference.order); unknown keys keep their position.
+    private var orderedRows: [HomeRowEntry] {
+        let entries: [HomeRowEntry] = collections.map(HomeRowEntry.collection) + presentation.catalogRows.map(HomeRowEntry.catalog)
+        let order = Dictionary(
+            homePreferences.value.items.map { ($0.key, $0.order) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return entries.enumerated().sorted { lhs, rhs in
+            let l = order[lhs.element.id] ?? Int.max
+            let r = order[rhs.element.id] ?? Int.max
+            return l != r ? l < r : lhs.offset < rhs.offset
+        }.map(\.element)
     }
 
     // MARK: Focus
