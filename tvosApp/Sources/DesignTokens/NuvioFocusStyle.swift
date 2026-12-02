@@ -133,3 +133,44 @@ public extension View {
         )
     }
 }
+
+/// Filter chip at Android size (labelLarge 14sp, 16dp x 8dp padding, at 2x):
+/// focused = white with black text, selected = brand fill. The label reads
+/// focus itself so the highlight follows the capsule shape.
+struct NuvioChipLabel: View {
+    let text: String
+    let isSelected: Bool
+    var trailingSymbol: String? = nil
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(text.tvSafe)
+                .font(.system(size: 28, weight: isSelected || isFocused ? .semibold : .medium))
+                .lineLimit(1)
+            if let trailingSymbol {
+                Image(systemName: trailingSymbol).font(.system(size: 20, weight: .semibold))
+            }
+        }
+        .foregroundStyle(isFocused ? Color.black : NuvioDesignTokens.Colors.primaryText)
+        .padding(.horizontal, 32)
+        .frame(minHeight: 64)
+        .background(
+            Capsule().fill(
+                isFocused ? Color.white
+                    : isSelected ? NuvioDesignTokens.Colors.brand
+                    : NuvioDesignTokens.Colors.elevated
+            )
+        )
+        .overlay(Capsule().strokeBorder(NuvioDesignTokens.Colors.neutral700, lineWidth: isFocused || isSelected ? 0 : 1))
+        .scaleEffect(isFocused ? 1.05 : 1)
+        .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+}
+
+/// No system platter; the label draws its own focus state.
+struct NuvioPlainButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.85 : 1)
+    }
+}

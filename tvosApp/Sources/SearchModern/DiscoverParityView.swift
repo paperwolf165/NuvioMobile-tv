@@ -123,12 +123,12 @@ public struct DiscoverParityView: View {
         selectedValue: String?,
         onSelect: @escaping (DiscoverFilterOption) -> Void
     ) -> some View {
-        VStack(alignment: .leading, spacing: NuvioDesignTokens.Spacing.sm) {
+        VStack(alignment: .leading, spacing: 14) {
             Text(title)
-                .nuvioTextStyle(.metadata)
+                .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(NuvioDesignTokens.Colors.secondaryText)
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: NuvioDesignTokens.Spacing.sm) {
+                LazyHStack(spacing: 16) {
                     ForEach(options) { option in
                         DiscoverFilterChip(
                             label: option.label,
@@ -137,7 +137,7 @@ public struct DiscoverParityView: View {
                         )
                     }
                 }
-                .padding(.vertical, NuvioDesignTokens.Spacing.xs)
+                .padding(.vertical, 10)
             }
             .scrollClipDisabled()
         }
@@ -152,34 +152,9 @@ private struct DiscoverFilterChip: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: NuvioDesignTokens.Spacing.xs) {
-                Text(label)
-                    .nuvioTextStyle(.compactBody)
-                    .lineLimit(1)
-                if isSelected {
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: NuvioDesignTokens.Sizes.Icons.xs))
-                }
-            }
-            .padding(.horizontal, NuvioDesignTokens.Spacing.lg)
-            .frame(minHeight: NuvioDesignTokens.Sizes.Buttons.defaultHeight)
-            .foregroundStyle(NuvioDesignTokens.Colors.primaryText)
-            .background(
-                isSelected
-                    ? NuvioDesignTokens.Colors.brand
-                    : NuvioDesignTokens.Colors.elevated,
-                in: Capsule()
-            )
-            .overlay(
-                Capsule().strokeBorder(
-                    NuvioDesignTokens.Colors.neutral700,
-                    lineWidth: NuvioDesignTokens.Strokes.hairline
-                )
-            )
+            NuvioChipLabel(text: label, isSelected: isSelected, trailingSymbol: isSelected ? "chevron.down" : nil)
         }
-        .buttonStyle(
-            NuvioFocusButtonStyle(cornerRadius: NuvioDesignTokens.Shapes.lg)
-        )
+        .buttonStyle(NuvioPlainButtonStyle())
     }
 }
 

@@ -21,14 +21,14 @@ struct LibraryFilterRow: View {
     @Binding var selection: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: NuvioDesignTokens.Spacing.xxs) {
+        VStack(alignment: .leading, spacing: 12) {
             if let title {
                 Text(title.tvSafe)
-                    .nuvioTextStyle(.metadata)
+                    .font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(NuvioDesignTokens.Colors.secondaryText)
             }
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: NuvioDesignTokens.Spacing.sm) {
+                HStack(spacing: 16) {
                     ForEach(choices) { choice in
                         LibraryFilterCapsule(
                             label: choice.label,
@@ -38,8 +38,9 @@ struct LibraryFilterRow: View {
                         }
                     }
                 }
-                .padding(.vertical, NuvioDesignTokens.Spacing.xxs)
+                .padding(.vertical, 10)
             }
+            .scrollClipDisabled()
             .focusSection()
         }
         .accessibilityElement(children: .contain)
@@ -54,36 +55,11 @@ struct LibraryFilterCapsule: View {
     let isSelected: Bool
     let action: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
         Button(action: action) {
-            Text(label.tvSafe)
-                .nuvioTextStyle(.button)
-                .foregroundStyle(NuvioDesignTokens.Colors.primaryText)
-                .padding(.horizontal, NuvioDesignTokens.Spacing.lg)
-                .padding(.vertical, NuvioDesignTokens.Spacing.sm)
-                .background(
-                    Capsule().fill(
-                        isSelected
-                            ? NuvioDesignTokens.Colors.brand
-                            : NuvioDesignTokens.Colors.elevated
-                    )
-                )
-                .overlay(
-                    Capsule().strokeBorder(
-                        NuvioDesignTokens.Colors.neutral700,
-                        lineWidth: NuvioDesignTokens.Strokes.hairline
-                    )
-                )
+            NuvioChipLabel(text: label, isSelected: isSelected)
         }
-        .buttonStyle(
-            NuvioFocusButtonStyle(cornerRadius: NuvioDesignTokens.Shapes.full)
-        )
+        .buttonStyle(NuvioPlainButtonStyle())
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-        .animation(
-            reduceMotion ? nil : .easeOut(duration: NuvioMotion.focusTransition),
-            value: isSelected
-        )
     }
 }
