@@ -55,18 +55,22 @@ public struct AddonManagerView: View {
                 if isReadOnly {
                     readOnlyNotice
                 } else {
-                    addAddonRow
+                    entryRow(
+                        symbol: "plus.circle.fill",
+                        title: "Install addon",
+                        subtitle: "Add an addon from its manifest URL",
+                        action: onAddAddon
+                    )
                 }
-                installedSection
                 if let onOpenCatalogOrder {
-                    NuvioButton(
-                        title: "Catalog Order",
+                    entryRow(
                         symbol: "list.number",
+                        title: "Catalog Order",
+                        subtitle: "Choose the order of catalogs from your addons",
                         action: onOpenCatalogOrder
                     )
-                    .frame(width: 360)
-                    .padding(.top, NuvioDesignTokens.Spacing.xl)
                 }
+                installedSection
             }
             // Android 52dp side edge, 24dp top (no doubled margins).
             .padding(.horizontal, NuvioDesignTokens.Spacing.Screen.horizontal)
@@ -107,17 +111,17 @@ public struct AddonManagerView: View {
 
     /// Install entry card. Android shows an inline URL field; tvOS routes to
     /// the dedicated add flow the integrator owns.
-    private var addAddonRow: some View {
-        Button(action: onAddAddon) {
+    private func entryRow(symbol: String, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: NuvioDesignTokens.Spacing.lg) {
-                Image(systemName: "plus.circle.fill")
+                Image(systemName: symbol)
                     .font(.system(size: NuvioDesignTokens.Sizes.Icons.lg))
                     .foregroundStyle(NuvioDesignTokens.Colors.brand)
                 VStack(alignment: .leading, spacing: NuvioDesignTokens.Spacing.xxs) {
-                    Text("Install addon")
+                    Text(title)
                         .nuvioTextStyle(.cardTitle)
                         .foregroundStyle(NuvioDesignTokens.Colors.primaryText)
-                    Text("Add an addon from its manifest URL")
+                    Text(subtitle)
                         .nuvioTextStyle(.compactBody)
                         .foregroundStyle(NuvioDesignTokens.Colors.secondaryText)
                 }
@@ -133,7 +137,7 @@ public struct AddonManagerView: View {
             )
         }
         .buttonStyle(NuvioFocusButtonStyle(cornerRadius: NuvioDesignTokens.Shapes.lg))
-        .accessibilityLabel("Install addon")
+        .accessibilityLabel(title)
     }
 
     @ViewBuilder

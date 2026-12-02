@@ -7,8 +7,11 @@ struct PlayerSelectionPanel: View {
     let selectedSourceURL: URL
     let onSelectSource: (PlayerSourceOption) -> Void
     let onSelectEpisode: (PlayerEpisodeOption) -> Void
+    let onClose: () -> Void
 
-    @Environment(\.dismiss) private var dismiss
+    @Namespace private var panelScope
+    @FocusState private var focusedRow: String?
+    @State private var didFocusSelection = false
     @EnvironmentObject private var addonStore: AddonStore
     @StateObject private var styleStore = SubtitleStyleSettingsStore()
     @State private var sourceAddonFilter: String?
@@ -19,23 +22,38 @@ struct PlayerSelectionPanel: View {
     @State private var showsTimingDialog = false
     @State private var timingState = SubtitleTimingDialogState()
 
+    /// Android draws sources and episodes as full-height panels on the right
+    /// edge (`StreamSourcesSidePanel`, `EpisodesSidePanel`) and the track
+    /// pickers as bottom-start overlays (`AudioSelectionOverlay`,
+    /// `SubtitleSelectionOverlay`), not as a centred modal card.
+    var isSidePanel: Bool { panel == .sources || panel == .episodes }
+
     var body: some View {
-        NavigationStack {
-            Group {
-                if panel == .subtitles {
-                    subtitleSelectionPanel
-                } else if panel == .sources && !route.streamSources.isEmpty {
-                    sourceSidePanel
-                } else {
+        Group {
+            if panel == .sources && !route.streamSources.isEmpty {
+                sourceSidePanel
+            } else if isSidePanel {
+                VStack(alignment: .leading, spacing: NuvioDesignTokens.Spacing.lg) {
+                    panelTitle
                     ScrollView {
                         LazyVStack(spacing: 12) { panelRows }
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 16)
+                            .padding(.vertical, 8)
+                            .focusScope(panelScope)
                     }
+                    .scrollClipDisabled()
                 }
-            }
-            .navigationTitle(panel.title)
-            .navigationDestination(isPresented: $showsSubtitleAppearance) {
+                .padding(NuvioDesignTokens.Components.sidePanelContentPadding)
+                .frame(width: NuvioDesignTokens.Sizes.Player.sidePanelWidth)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .background(
+                    NuvioDesignTokens.Colors.elevated,
+                    in: UnevenRoundedRectangle(
+                        topLeadingRadius: NuvioDesignTokens.Shapes.sidePanelRadius,
+                        bottomLeadingRadius: NuvioDesignTokens.Shapes.sidePanelRadius,
+                        style: .continuous
+                    )
+                )
+            } else if showsSubtitleAppearance {
                 SubtitleStylePanel(
                     style: styleStore.options,
                     onChange: { updated in
@@ -44,26 +62,65 @@ struct PlayerSelectionPanel: View {
                     },
                     onClose: { showsSubtitleAppearance = false }
                 )
-                .padding(36)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+            } else {
+                VStack(alignment: .leading, spacing: NuvioDesignTokens.Spacing.md) {
+                    Spacer(minLength: 0)
+                    panelTitle
+                    ViewThatFits(in: .vertical) {
+                        overlayRows
+                        ScrollView { overlayRows }
+                            .scrollClipDisabled()
+                    }
+                }
+                .frame(width: 880, alignment: .leading)
+                .frame(maxHeight: .infinity, alignment: .bottom)
             }
-            .sheet(isPresented: $showsTimingDialog) {
-                SubtitleTimingDialog(
-                    state: timingState,
-                    onAdjustDelay: { delta in
-                        session.setSubtitleDelay(
-                            milliseconds: session.subtitleDelayMilliseconds + delta
-                        )
-                        timingState.adjustDelay(byMilliseconds: delta)
-                    },
-                    onResetDelay: {
-                        session.setSubtitleDelay(milliseconds: 0)
-                        timingState.resetDelay()
-                    },
-                    onClose: { showsTimingDialog = false }
-                )
-                .frame(maxWidth: 620)
-                .padding(40)
+        }
+        .focusSection()
+        .onExitCommand {
+            if showsSubtitleAppearance {
+                showsSubtitleAppearance = false
+            } else {
+                onClose()
             }
+        }
+        .sheet(isPresented: $showsTimingDialog) {
+            SubtitleTimingDialog(
+                state: timingState,
+                onAdjustDelay: { delta in
+                    session.setSubtitleDelay(
+                        milliseconds: session.subtitleDelayMilliseconds + delta
+                    )
+                    timingState.adjustDelay(byMilliseconds: delta)
+                },
+                onResetDelay: {
+                    session.setSubtitleDelay(milliseconds: 0)
+                    timingState.resetDelay()
+                },
+                onClose: { showsTimingDialog = false }
+            )
+            .frame(maxWidth: 620)
+            .padding(40)
+        }
+    }
+
+    private func dismiss() { onClose() }
+
+    private var panelTitle: some View {
+        Text(panel.title)
+            .font(.system(size: 44, weight: .semibold))
+            .foregroundStyle(.white)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder
+    private var overlayRows: some View {
+        if panel == .subtitles {
+            subtitleRows
+        } else {
+            VStack(spacing: 12) { panelRows }
+                .focusScope(panelScope)
         }
     }
 
@@ -98,12 +155,28 @@ struct PlayerSelectionPanel: View {
                     dismiss()
                 }
             }
+        case .speed:
+            ForEach(PlayerControlStrip.playbackSpeeds, id: \.self) { speed in
+                row(
+                    PlayerControlStrip.speedTitle(speed),
+                    symbol: "gauge.with.dots.needle.67percent",
+                    selected: abs(session.speed - speed) < 0.001
+                ) {
+                    session.setSpeed(speed)
+                    dismiss()
+                }
+            }
         case .episodes:
-            ForEach(route.episodes) { episode in
+            // Regular seasons in order, specials (season 0) after them.
+            ForEach(route.episodes.sorted { lhs, rhs in
+                let l = (lhs.seasonNumber ?? 0) == 0 ? Int.max : (lhs.seasonNumber ?? 0)
+                let r = (rhs.seasonNumber ?? 0) == 0 ? Int.max : (rhs.seasonNumber ?? 0)
+                return l != r ? l < r : (lhs.episodeNumber ?? 0) < (rhs.episodeNumber ?? 0)
+            }) { episode in
                 row(
                     episodeTitle(episode),
                     symbol: "rectangle.stack.fill",
-                    selected: episode.id == route.contentID
+                    selected: episode.id == route.videoID
                 ) {
                     onSelectEpisode(episode)
                     dismiss()
@@ -153,9 +226,8 @@ struct PlayerSelectionPanel: View {
         }
     }
 
-    private var subtitleSelectionPanel: some View {
-        ScrollView {
-            LazyVStack(spacing: 12) {
+    private var subtitleRows: some View {
+            VStack(spacing: 12) {
                 row(
                     "Off",
                     subtitle: "Disable subtitles",
@@ -233,9 +305,7 @@ struct PlayerSelectionPanel: View {
                     .buttonStyle(PlayerSelectionRowStyle())
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-        }
+            .focusScope(panelScope)
         .task(id: route.videoID) {
             guard externalSubtitleTracks.isEmpty, !isLoadingExternalSubtitles else { return }
             isLoadingExternalSubtitles = true
@@ -295,7 +365,6 @@ struct PlayerSelectionPanel: View {
                 dismiss()
             }
         )
-        .frame(maxWidth: 760)
     }
 
     private func row(
@@ -335,6 +404,23 @@ struct PlayerSelectionPanel: View {
         .buttonStyle(PlayerSelectionRowStyle())
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.55)
+        .focused($focusedRow, equals: rowID(title, subtitle))
+        // Android focuses the current track / episode when a picker opens.
+        // `defaultFocus` is ignored when the panel is inserted while the
+        // control row still holds focus, so focus is moved explicitly.
+        .onAppear {
+            guard selected, !didFocusSelection else { return }
+            didFocusSelection = true
+            let id = rowID(title, subtitle)
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(80))
+                focusedRow = id
+            }
+        }
+    }
+
+    private func rowID(_ title: String, _ subtitle: String?) -> String {
+        title + "\u{1F}" + (subtitle ?? "")
     }
 
     private func sourceQualityTitle(_ source: PlayerSourceOption) -> String {
@@ -387,6 +473,7 @@ extension PlayerControlStrip.Panel {
         case .audio: return "Audio Track"
         case .sources: return "Sources"
         case .episodes: return "Episodes"
+        case .speed: return "Playback Speed"
         }
     }
 }

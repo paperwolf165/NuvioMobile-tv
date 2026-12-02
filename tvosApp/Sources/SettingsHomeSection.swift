@@ -21,46 +21,57 @@ struct SettingsHomeSection: View {
     @State private var showsNewCollection = false
 
     var body: some View {
-        NuvioPanel {
-            VStack(alignment: .leading, spacing: 20) {
-                Toggle("Show featured hero", isOn: binding(
-                    get: { preferences.value.heroEnabled },
-                    set: preferences.setHeroEnabled
-                ))
-                .focused(focus, equals: .hero)
-                Toggle("Show catalog media type", isOn: binding(
-                    get: { preferences.value.showCatalogType },
-                    set: preferences.setShowCatalogType
-                ))
-                .focused(focus, equals: .catalogType)
-                Toggle("Hide unreleased content", isOn: binding(
-                    get: { preferences.value.hideUnreleasedContent },
-                    set: preferences.setHideUnreleasedContent
-                ))
-                .focused(focus, equals: .unreleased)
-                Divider()
-                Text("Home Sections")
-                    .nuvioTextStyle(.sectionTitle)
-                Text("Turn sections on or off and set their order on Home.")
-                    .nuvioTextStyle(.metadata)
-                    .foregroundStyle(NuvioDesignTokens.Colors.secondaryText)
-                let rows = sectionRows()
-                LazyVStack(alignment: .leading, spacing: 20) {
-                    ForEach(rows) { row in
-                        sectionRow(row, isFirst: row.key == rows.first?.key, isLast: row.key == rows.last?.key)
-                    }
+        SettingsWorkspaceContainer {
+            VStack(alignment: .leading, spacing: SettingsDesignMetrics.sectionSpacing) {
+                SettingsSectionCard(title: "Home", subtitle: "What Home shows above and inside its rows") {
+                    SettingsBoolToggleRow(
+                        icon: "rectangle.inset.filled",
+                        title: "Show featured hero",
+                        isOn: preferences.value.heroEnabled,
+                        onToggle: { set(preferences.setHeroEnabled, $0) }
+                    )
+                    .focused(focus, equals: .hero)
+                    SettingsBoolToggleRow(
+                        icon: "tag",
+                        title: "Show catalog media type",
+                        subtitle: "Label rows as Movie or Series",
+                        isOn: preferences.value.showCatalogType,
+                        onToggle: { set(preferences.setShowCatalogType, $0) }
+                    )
+                    .focused(focus, equals: .catalogType)
+                    SettingsBoolToggleRow(
+                        icon: "calendar.badge.clock",
+                        title: "Hide unreleased content",
+                        isOn: preferences.value.hideUnreleasedContent,
+                        onToggle: { set(preferences.setHideUnreleasedContent, $0) }
+                    )
+                    .focused(focus, equals: .unreleased)
                 }
-                NuvioButton(
-                    title: "New Collection",
-                    symbol: "plus.rectangle.on.rectangle",
-                    action: { showsNewCollection = true }
-                )
-                .frame(width: 320)
+                let rows = sectionRows()
+                SettingsSectionCard(title: "Home Sections", subtitle: "Turn sections on or off and set their order on Home") {
+                    LazyVStack(alignment: .leading, spacing: NuvioDesignTokens.Spacing.xs) {
+                        ForEach(rows) { row in
+                            sectionRow(row, isFirst: row.key == rows.first?.key, isLast: row.key == rows.last?.key)
+                        }
+                    }
+                    SettingsPlainRow(
+                        icon: "plus.rectangle.on.rectangle",
+                        title: "New Collection",
+                        subtitle: "Group catalogs into folders on Home",
+                        showsChevron: true,
+                        action: { showsNewCollection = true }
+                    )
+                }
             }
         }
         .sheet(isPresented: $showsNewCollection) {
             CollectionEditingSheet(existing: nil)
         }
+    }
+
+    private func set(_ apply: (Bool) -> Void, _ value: Bool) {
+        apply(value)
+        push()
     }
 
     /// Android lists only sections it can show: collections and catalogs of
@@ -106,43 +117,22 @@ struct SettingsHomeSection: View {
     }
 
     private func sectionRow(_ row: SectionRow, isFirst: Bool, isLast: Bool) -> some View {
-        HStack(spacing: 14) {
-            Toggle(isOn: binding(
-                get: { row.enabled },
-                set: { preferences.setEnabled(key: row.key, enabled: $0) }
-            )) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(row.title)
-                        .lineLimit(1)
-                    if let detail = row.detail {
-                        Text(detail)
-                            .nuvioTextStyle(.metadata)
-                            .foregroundStyle(NuvioDesignTokens.Colors.secondaryText)
-                            .lineLimit(1)
-                    }
-                }
-            }
-            NuvioButton(title: "", symbol: "arrow.up") {
+        HStack(spacing: NuvioDesignTokens.Spacing.sm) {
+            SettingsBoolToggleRow(
+                icon: row.key.hasPrefix("collection_") ? "folder" : "rectangle.stack",
+                title: row.title,
+                subtitle: row.detail,
+                isOn: row.enabled,
+                onToggle: { set({ preferences.setEnabled(key: row.key, enabled: $0) }, $0) }
+            )
+            SettingsRowIconButton(symbol: "arrow.up", label: "Move \(row.title) up", isEnabled: !isFirst) {
                 move(row.key, direction: -1)
             }
-            .frame(width: 96)
-            .accessibilityLabel("Move up")
             .focused(focus, equals: .homeItem(row.key, -1))
-            .disabled(isFirst)
-            NuvioButton(title: "", symbol: "arrow.down") {
+            SettingsRowIconButton(symbol: "arrow.down", label: "Move \(row.title) down", isEnabled: !isLast) {
                 move(row.key, direction: 1)
             }
-            .frame(width: 96)
-            .accessibilityLabel("Move down")
             .focused(focus, equals: .homeItem(row.key, 1))
-            .disabled(isLast)
-        }
-    }
-
-    private func binding(get: @escaping () -> Bool, set: @escaping (Bool) -> Void) -> Binding<Bool> {
-        Binding(get: get) { value in
-            set(value)
-            push()
         }
     }
 

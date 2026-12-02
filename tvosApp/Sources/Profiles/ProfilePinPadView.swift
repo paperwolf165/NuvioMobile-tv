@@ -24,6 +24,7 @@ struct ProfilePinBoxesView: View {
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .strokeBorder(borderColor(index), lineWidth: borderWidth(index))
                     )
+                    .overlay { boxContent(index) }
                     .frame(width: boxSize, height: boxSize)
             }
         }
@@ -33,6 +34,20 @@ struct ProfilePinBoxesView: View {
     }
 
     private func isFilled(_ index: Int) -> Bool { index < filledCount }
+
+    /// Android: a 16dp dot in each filled box and a blinking cursor in the
+    /// next empty one.
+    @ViewBuilder
+    private func boxContent(_ index: Int) -> some View {
+        if isFilled(index) {
+            Circle()
+                .fill(isError ? NuvioDesignTokens.Colors.error : Color.white)
+                .frame(width: 28, height: 28)
+                .transition(.scale.combined(with: .opacity))
+        } else if index == filledCount, !isError {
+            ProfilePinCursor(reduceMotion: reduceMotion)
+        }
+    }
 
     private func fillColor(_ index: Int) -> Color {
         if isError { return NuvioDesignTokens.Colors.error.opacity(isFilled(index) ? 0.42 : 0.16) }
@@ -46,6 +61,22 @@ struct ProfilePinBoxesView: View {
 
     private func borderWidth(_ index: Int) -> CGFloat {
         isFilled(index) ? NuvioDesignTokens.Strokes.medium : NuvioDesignTokens.Strokes.hairline
+    }
+}
+
+private struct ProfilePinCursor: View {
+    let reduceMotion: Bool
+    @State private var visible = true
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 2)
+            .fill(Color.white)
+            .frame(width: 4, height: 44)
+            .opacity(visible ? 1 : 0)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true)) { visible = false }
+            }
     }
 }
 

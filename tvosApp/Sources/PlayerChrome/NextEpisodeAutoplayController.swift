@@ -125,6 +125,7 @@ extension PlayerView {
             episodeTitle: episode.title,
             availableSources: ordered.compactMap(PlayerSourceOption.init),
             streamSources: ordered,
+            logo: route.logo,
             episodes: route.episodes,
             onSelectEpisode: route.onSelectEpisode
         )

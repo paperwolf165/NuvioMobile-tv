@@ -86,42 +86,41 @@ public struct DetailsHeroHeaderView: View {
         }
     }
 
+    /// Same metadata line as the Home hero: dots between every item and
+    /// the yellow IMDb badge, so the two screens read identically.
     private var primaryMetaRow: some View {
-        HStack(spacing: NuvioDesignTokens.Spacing.sm) {
-            let leading = model.primaryLeadingTexts
-            let trailing = model.primaryTrailingTexts
+        let leading = model.primaryLeadingTexts.joined(separator: " • ")
+        let trailing = model.primaryTrailingTexts.compactMap(\.trimmedNonEmpty)
+        return HStack(spacing: NuvioDesignTokens.Spacing.sm) {
             if !leading.isEmpty {
-                Text(leading.joined(separator: " • "))
-                    .nuvioTextStyle(.metadata)
-                    .foregroundStyle(NuvioDesignTokens.Colors.secondaryText)
-                    .lineLimit(1)
+                Text(leading).lineLimit(1)
             }
-            if !leading.isEmpty && !trailing.isEmpty {
-                metaDivider
+            ForEach(Array(trailing.enumerated()), id: \.offset) { index, value in
+                if index > 0 || !leading.isEmpty { metaDot }
+                Text(value).lineLimit(1)
             }
-            ForEach(trailing, id: \.self) { text in
-                Text(text)
-                    .nuvioTextStyle(.metadata)
-                    .foregroundStyle(NuvioDesignTokens.Colors.secondaryText)
-                    .lineLimit(1)
-            }
-            if let imdb = model.imdbRatingText {
-                if !leading.isEmpty || !trailing.isEmpty {
-                    metaDivider
+            if let imdb = model.imdbRatingText?.trimmedNonEmpty {
+                if !leading.isEmpty || !trailing.isEmpty { metaDot }
+                HStack(spacing: 6) {
+                    Text("IMDb")
+                        .font(.system(size: 15, weight: .heavy))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 5)
+                        .background(NuvioDesignTokens.Colors.imdb, in: RoundedRectangle(cornerRadius: 3))
+                    Text(imdb)
                 }
-                Label("IMDb \(imdb)", systemImage: "star.fill")
-                    .nuvioTextStyle(.metadata)
-                    .foregroundStyle(NuvioDesignTokens.Colors.primaryText)
-                    .labelStyle(TitleAndIconLabelStyle())
-                    .padding(.horizontal, NuvioDesignTokens.Spacing.sm)
-                    .padding(.vertical, NuvioDesignTokens.Spacing.xxs)
-                    .background(
-                        NuvioDesignTokens.Colors.elevated.opacity(0.82),
-                        in: Capsule()
-                    )
             }
         }
+        .nuvioTextStyle(.metadata)
+        .foregroundStyle(NuvioDesignTokens.Colors.secondaryText)
         .accessibilityElement(children: .combine)
+    }
+
+    private var metaDot: some View {
+        Circle()
+            .fill(NuvioDesignTokens.Colors.secondaryText.opacity(0.7))
+            .frame(width: 5, height: 5)
+            .accessibilityHidden(true)
     }
 
     private var secondaryMetaRow: some View {

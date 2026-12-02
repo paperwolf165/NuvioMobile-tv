@@ -1,4 +1,5 @@
 import Foundation
+import Network
 
 /// Bridges the parity settings tree to durable tvOS storage.
 ///
@@ -18,6 +19,9 @@ final class NuvioSettingsStore: ObservableObject {
     static let homeLayoutLiveKey = "nuvio.tv.home.layout.v1"
 
     private var remoteObserver: NSObjectProtocol?
+    /// Android `NetworkSettingsScreen` reads the active transport; without
+    /// this the Connection row always read "Offline".
+    private let pathMonitor = NWPathMonitor()
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -31,9 +35,25 @@ final class NuvioSettingsStore: ObservableObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.replayPersistedChanges() }
         }
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            let type: NuvioConnectionType
+            if path.status != .satisfied {
+                type = .offline
+            } else if path.usesInterfaceType(.wiredEthernet) {
+                type = .ethernet
+            } else {
+                type = .wifi
+            }
+            Task { @MainActor in
+                guard let self, self.state.connectionType != type else { return }
+                self.state.connectionType = type
+            }
+        }
+        pathMonitor.start(queue: DispatchQueue(label: "nuvio.settings.path"))
     }
 
     deinit {
+        pathMonitor.cancel()
         if let remoteObserver { NotificationCenter.default.removeObserver(remoteObserver) }
     }
 

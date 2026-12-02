@@ -30,6 +30,7 @@ struct StreamSourcesScreen: View {
                     header
                     StreamSourcesView(
                         summary: detail.summary,
+                        logo: detail.logo,
                         type: detail.type,
                         videoID: current?.id ?? detail.id,
                         contentID: current?.id ?? detail.id,

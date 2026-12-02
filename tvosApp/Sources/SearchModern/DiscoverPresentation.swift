@@ -115,7 +115,12 @@ public struct DiscoverPresentation: Equatable, Sendable {
         let selectedCatalog = catalogsForType.first(where: { $0.id == selectedCatalogID })
             ?? catalogsForType.first
 
-        let typeOptions = availableTypes.map { type in
+        // Standard Stremio types lead; addon-defined per-catalog types
+        // (AIOMetadata) follow in manifest order.
+        let standardTypes = ["movie", "series"]
+        let orderedTypes = standardTypes.filter(availableTypes.contains)
+            + availableTypes.filter { !standardTypes.contains($0) }
+        let typeOptions = orderedTypes.map { type in
             DiscoverFilterOption(label: type.capitalized, value: type)
         }
         let catalogOptions = catalogsForType.map { catalog in

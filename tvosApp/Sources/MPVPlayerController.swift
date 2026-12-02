@@ -70,7 +70,7 @@ final class MPVPlayerController: UIViewController {
     }
 
     @objc private func wakeControlsFromGesture() {
-        session.onControlPress?()
+        session.onControlPress?(nil)
     }
 
     override func viewDidLayoutSubviews() {
@@ -91,7 +91,7 @@ final class MPVPlayerController: UIViewController {
     }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        let wakesControls = presses.contains { press in
+        let wake = presses.first { press in
             switch press.type {
             case .upArrow, .downArrow, .leftArrow, .rightArrow, .select, .playPause:
                 return true
@@ -99,7 +99,7 @@ final class MPVPlayerController: UIViewController {
                 return false
             }
         }
-        if wakesControls { session.onControlPress?() }
+        if let wake { session.onControlPress?(wake.type) }
         super.pressesBegan(presses, with: event)
     }
 
@@ -108,7 +108,7 @@ final class MPVPlayerController: UIViewController {
     /// controls, matching the system player where any trackpad contact
     /// reveals the chrome.
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        session.onControlPress?()
+        session.onControlPress?(nil)
         super.touchesBegan(touches, with: event)
     }
 

@@ -1,148 +1,153 @@
 import SwiftUI
 
+/// Android `PlayerControlsOverlay` (PlayerScreen.kt): top and bottom scrims,
+/// the wall clock with "Ends at" in the top-end corner, and one bottom block
+/// holding the title, the progress bar, and a single row of uniform circular
+/// controls with the time readout at the end.
 struct PlayerControlsOverlay: View {
+    enum Control: Hashable {
+        case timeline, playPause, next, subtitles, audio, sources, episodes, speed, aspect, info, more
+    }
+
     let route: PlayerRoute
     @ObservedObject var session: MPVPlaybackSession
     let selectedSourceURL: URL
     let activeSkipInterval: SkipInterval?
+    var initialFocus: Control = .playPause
+    var showsClock = true
     let onInteraction: () -> Void
     let onModalPresentationChanged: (Bool) -> Void
     let onSkip: (SkipInterval) -> Void
     let onSelectSource: (PlayerSourceOption) -> Void
     let onSelectEpisode: (PlayerEpisodeOption) -> Void
     var onToggleStreamInfo: () -> Void = {}
-    var onOwnFocusChanged: (Bool) -> Void = { _ in }
-    var onStripFocusChanged: (Bool) -> Void = { _ in }
+    var onHide: () -> Void = {}
 
     @State private var scrubPosition = 0.0
+    @State private var showsMore = false
+    @State private var presentedPanel: PlayerControlStrip.Panel?
     @FocusState private var focus: Control?
-    @Environment(\.nuvioTheme) private var theme
-
-    private enum Control: Hashable { case timeline, playPause, back10, fwd10, skip }
 
     var body: some View {
         ZStack {
-            overlayGradient.ignoresSafeArea()
-            VStack(spacing: 0) {
-                header
-                Spacer()
-                bottomControls
+            scrims
+            if showsClock {
+                PlayerClockReadout(position: scrubPosition, duration: session.duration, speed: session.speed)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .padding(.trailing, 56)
+                    .padding(.top, 48)
             }
-            // Android player chrome sits 52dp from the screen edges.
-            .padding(.horizontal, NuvioDesignTokens.Spacing.Screen.horizontal)
-            .padding(.top, 52)
-            .padding(.bottom, 48)
-        }
-        .ignoresSafeArea(.container, edges: .horizontal)
-        .defaultFocus($focus, .timeline)
-        .onAppear { scrubPosition = session.position }
-        .onChange(of: session.position) { _, position in
-            scrubPosition = position
-        }
-        .onChange(of: focus) { _, newValue in
-            onInteraction()
-            onOwnFocusChanged(newValue != nil && newValue != .timeline)
-        }
-    }
-
-    private var header: some View {
-        HStack(alignment: .top, spacing: 28) {
-            VStack(alignment: .leading, spacing: 7) {
-                Text(route.title.tvSafe)
-                    .font(.title2.weight(.semibold))
-                    .lineLimit(1)
-                if let episode = episodeLabel {
-                    Text(episode.tvSafe)
-                        .font(.headline)
-                        .foregroundStyle(theme.secondaryText)
-                        .lineLimit(1)
-                }
-                Text(sourceLabel.tvSafe)
-                    .font(.callout)
-                    .foregroundStyle(theme.secondaryText)
-                    .lineLimit(1)
-            }
-            Spacer()
             if session.isLoading {
                 ProgressView()
                     .controlSize(.large)
-                    .accessibilityLabel("Loading Video")
+                    .tint(.white)
+                    .accessibilityLabel("Buffering")
             }
+            if let panel = presentedPanel {
+                panelLayer(panel)
+            } else {
+                bottomBlock
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .padding(.horizontal, PlayerControlMetrics.horizontalPadding)
+                    .padding(.vertical, PlayerControlMetrics.verticalPadding)
+                    .transition(.opacity)
+            }
+        }
+        .ignoresSafeArea()
+        .defaultFocus($focus, initialFocus)
+        .onAppear {
+            scrubPosition = session.position
+            focus = initialFocus
+        }
+        .task {
+            // Android focuses play/pause once the controls finish fading in.
+            try? await Task.sleep(for: .milliseconds(60))
+            if focus == nil { focus = initialFocus }
+        }
+        .onChange(of: session.position) { _, position in
+            scrubPosition = position
+        }
+        .onChange(of: focus) { _, _ in onInteraction() }
+        .onChange(of: presentedPanel) { _, panel in
+            onModalPresentationChanged(panel != nil)
+            onInteraction()
+        }
+        .onAppear(perform: openAuditPanelIfRequested)
+    }
+
+    /// Android `PlayerOverlayScaffold`: a 0.34 black tint over the video,
+    /// the track pickers at the bottom start, side panels on the right edge.
+    /// The control row is removed while a panel is up so focus stays inside
+    /// it; closing returns focus to the button that opened it.
+    private func panelLayer(_ panel: PlayerControlStrip.Panel) -> some View {
+        let view = PlayerSelectionPanel(
+            panel: panel,
+            route: route,
+            session: session,
+            selectedSourceURL: selectedSourceURL,
+            onSelectSource: onSelectSource,
+            onSelectEpisode: onSelectEpisode,
+            onClose: { closePanel(panel) }
+        )
+        return ZStack {
+            Color.black.opacity(0.34)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+            if view.isSidePanel {
+                view
+                    .padding(.vertical, 24)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+            } else {
+                LinearGradient(colors: [.black.opacity(0.75), .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 1200)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                view
+                    .padding(.leading, 88)
+                    .padding(.top, 140)
+                    .padding(.bottom, 128)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            }
+        }
+        .transition(.opacity)
+    }
+
+    private func closePanel(_ panel: PlayerControlStrip.Panel) {
+        withAnimation(.easeOut(duration: 0.2)) { presentedPanel = nil }
+        let control: Control
+        switch panel {
+        case .subtitles: control = .subtitles
+        case .audio: control = .audio
+        case .sources: control = .sources
+        case .episodes: control = .episodes
+        case .speed: control = .speed
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(50))
+            focus = control
         }
     }
 
-    /// Apple TV player bottom chrome: the scrubber with elapsed and remaining
-    /// time inline, transport buttons at the leading edge, and the option
-    /// strip at the trailing edge, floating directly on the gradient.
-    private var bottomControls: some View {
-        VStack(spacing: 24) {
-            timeline
-            HStack(spacing: 16) {
-                transportButtons
-                PlayerControlStrip(
-                    route: route,
-                    session: session,
-                    selectedSourceURL: selectedSourceURL,
-                    onInteraction: onInteraction,
-                    onModalPresentationChanged: onModalPresentationChanged,
-                    onSelectSource: onSelectSource,
-                    onSelectEpisode: onSelectEpisode,
-                    onToggleStreamInfo: onToggleStreamInfo,
-                    onFocusChanged: onStripFocusChanged
-                )
-            }
+    private var scrims: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: 300)
+            Spacer(minLength: 0)
+            LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 520)
         }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
     }
 
-    /// Android: play/pause then next episode; seeking is on the seek bar.
-    private var transportButtons: some View {
-        HStack(spacing: 16) {
-            Button {
-                session.toggle()
-                onInteraction()
-            } label: {
-                Image(systemName: session.isPaused ? "play.fill" : "pause.fill")
-                    .font(.system(size: 32, weight: .semibold))
-                    .frame(width: 72, height: 72)
-            }
-            .buttonStyle(PlayerTransportButtonStyle())
-            .focused($focus, equals: .playPause)
-            .accessibilityLabel(session.isPaused ? "Play" : "Pause")
-            if let next = nextEpisode {
-                Button {
-                    onSelectEpisode(next)
-                    onInteraction()
-                } label: {
-                    Image(systemName: "forward.end.fill")
-                        .font(.system(size: 26, weight: .semibold))
-                        .frame(width: 56, height: 56)
-                }
-                .buttonStyle(PlayerTransportButtonStyle())
-                .accessibilityLabel("Next Episode")
-            }
-        }
-    }
-
-    private var nextEpisode: PlayerEpisodeOption? {
-        guard let season = route.seasonNumber, let episode = route.episodeNumber else { return nil }
-        return route.episodes
-            .filter { ($0.seasonNumber ?? 0) > 0 }
-            .sorted { (($0.seasonNumber ?? 0), ($0.episodeNumber ?? 0)) < (($1.seasonNumber ?? 0), ($1.episodeNumber ?? 0)) }
-            .first { (($0.seasonNumber ?? 0), ($0.episodeNumber ?? 0)) > (season, episode) }
-    }
-
-    /// Android "Ends at": local clock time playback finishes at 1x.
-    private var endsAtText: String? {
-        guard session.duration > 0 else { return nil }
-        let remaining = max(0, session.duration - scrubPosition) / max(Double(session.speed), 0.1)
-        return "Ends at " + Date().addingTimeInterval(remaining).formatted(date: .omitted, time: .shortened)
-    }
-
-    private var timeline: some View {
-        HStack(spacing: 20) {
-            Text(PlayerTimeFormatter.string(scrubPosition))
-                .font(.callout.monospacedDigit().weight(.medium))
-                .foregroundStyle(.white.opacity(0.92))
+    private var bottomBlock: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Android hides the title block while the skip button is up so
+            // the button takes its place above the progress bar.
+            titleBlock
+                .opacity(activeSkipInterval == nil ? 1 : 0)
+                .animation(.easeInOut(duration: 0.2), value: activeSkipInterval == nil)
             PlaybackTimelineScrubber(
                 position: scrubPosition,
                 duration: max(session.duration, 0),
@@ -151,59 +156,129 @@ struct PlayerControlsOverlay: View {
                     scrubPosition = position
                     session.seek(to: position)
                 },
-                onInteraction: onInteraction
+                onInteraction: onInteraction,
+                onUp: {
+                    // Android: up from the bar hides the controls unless the
+                    // skip button is there to take focus.
+                    if activeSkipInterval == nil { onHide() }
+                },
+                onSelect: {
+                    session.toggle()
+                    onInteraction()
+                }
             )
             .focused($focus, equals: .timeline)
-            .frame(maxWidth: .infinity)
-            VStack(alignment: .trailing, spacing: 4) {
-                Text("-\(PlayerTimeFormatter.string(max(0, session.duration - scrubPosition)))")
-                    .font(.callout.monospacedDigit().weight(.medium))
-                    .foregroundStyle(.white.opacity(0.92))
-                if let endsAtText {
-                    Text(endsAtText)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.7))
-                }
+            .frame(height: 24)
+            .padding(.top, 24)
+            HStack(alignment: .center, spacing: PlayerControlMetrics.spacing) {
+                buttonRow
+                Spacer(minLength: 24)
+                Text("\(PlayerTimeFormatter.string(scrubPosition)) / \(PlayerTimeFormatter.string(session.duration))")
+                    .font(.system(size: 28, weight: .medium).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.9))
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .padding(.top, 32)
+            .focusSection()
+            .onMoveCommand { direction in
+                // Android `onDownKey`: down from the row hides the controls.
+                if direction == .down { onHide() }
             }
         }
     }
 
-    private func skipButton(_ interval: SkipInterval) -> some View {
-        HStack {
-            Spacer()
-            Button { onSkip(interval) } label: {
-                Label(interval.actionTitle, systemImage: "forward.end.fill")
-                    .font(.headline.weight(.semibold))
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(route.title.tvSafe)
+                .font(.system(size: 52, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+            if let episode = episodeLabel {
+                Text(episode.tvSafe)
+                    .font(.system(size: 32, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .lineLimit(1)
             }
-            .buttonStyle(PlayerTransportButtonStyle(cornerRadius: 40))
-            .focused($focus, equals: .skip)
+            Text(sourceLabel.tvSafe)
+                .font(.system(size: 24, weight: .regular))
+                .foregroundStyle(.white.opacity(0.68))
+                .lineLimit(1)
+                .padding(.top, 4)
         }
-        .padding(.bottom, 22)
     }
 
-    private func transportButton(
-        _ symbol: String,
+    @ViewBuilder
+    private var buttonRow: some View {
+        control(.playPause,
+                symbol: session.isPaused ? "play.fill" : "pause.fill",
+                label: session.isPaused ? "Play" : "Pause") {
+            session.toggle()
+        }
+        if let next = nextEpisode {
+            control(.next, symbol: "forward.end.fill", label: "Next Episode") {
+                onSelectEpisode(next)
+            }
+        }
+        control(.subtitles, symbol: "captions.bubble.fill", label: "Subtitles") {
+            withAnimation(.easeOut(duration: 0.2)) { presentedPanel = .subtitles }
+        }
+        if !session.audioTracks.isEmpty {
+            control(.audio, symbol: "speaker.wave.2.fill", label: "Audio") {
+                withAnimation(.easeOut(duration: 0.2)) { presentedPanel = .audio }
+            }
+        }
+        control(.sources, symbol: "arrow.left.arrow.right", label: "Sources") {
+            withAnimation(.easeOut(duration: 0.2)) { presentedPanel = .sources }
+        }
+        if route.seasonNumber != nil, route.episodes.count > 1 {
+            control(.episodes, symbol: "list.bullet", label: "Episodes") {
+                withAnimation(.easeOut(duration: 0.2)) { presentedPanel = .episodes }
+            }
+        }
+        if showsMore {
+            control(.speed, symbol: "gauge.with.dots.needle.67percent",
+                    label: "Playback Speed: \(PlayerControlStrip.speedTitle(session.speed))") {
+                withAnimation(.easeOut(duration: 0.2)) { presentedPanel = .speed }
+            }
+            control(.aspect, symbol: "aspectratio.fill", label: "Aspect Ratio: \(session.resizeMode.title)") {
+                session.setResizeMode(session.resizeMode.next)
+            }
+            control(.info, symbol: "info.circle.fill", label: "Stream Info") {
+                onToggleStreamInfo()
+            }
+        }
+        control(.more, symbol: showsMore ? "chevron.left" : "chevron.right",
+                label: showsMore ? "Fewer Actions" : "More Actions") {
+            withAnimation(.easeOut(duration: 0.15)) { showsMore.toggle() }
+        }
+    }
+
+    private func control(
+        _ control: Control,
+        symbol: String,
         label: String,
-        control: Control,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        Button {
+            action()
+            onInteraction()
+        } label: {
             Image(systemName: symbol)
-                .font(.system(size: 26, weight: .semibold))
-                .frame(width: 56, height: 56)
+                .font(.system(size: PlayerControlMetrics.glyph, weight: .semibold))
+                .symbolRenderingMode(.monochrome)
         }
-        .buttonStyle(PlayerTransportButtonStyle(cornerRadius: 28))
+        .buttonStyle(PlayerControlButtonStyle())
         .focused($focus, equals: control)
         .accessibilityLabel(label)
     }
 
-    private func seek(by seconds: Double) {
-        let destination = min(max(session.position + seconds, 0), max(session.duration, 0))
-        scrubPosition = destination
-        session.seek(to: destination)
-        onInteraction()
+    private var nextEpisode: PlayerEpisodeOption? {
+        guard let season = route.seasonNumber, let episode = route.episodeNumber else { return nil }
+        return route.episodes
+            .filter { ($0.seasonNumber ?? 0) > 0 }
+            .sorted { (($0.seasonNumber ?? 0), ($0.episodeNumber ?? 0)) < (($1.seasonNumber ?? 0), ($1.episodeNumber ?? 0)) }
+            .first { (($0.seasonNumber ?? 0), ($0.episodeNumber ?? 0)) > (season, episode) }
     }
 
     private var sourceLabel: String {
@@ -217,55 +292,56 @@ struct PlayerControlsOverlay: View {
         return label
     }
 
-    private var overlayGradient: LinearGradient {
-        LinearGradient(
-            stops: [
-                .init(color: .black.opacity(0.66), location: 0),
-                .init(color: .clear, location: 0.28),
-                .init(color: .clear, location: 0.56),
-                .init(color: .black.opacity(0.86), location: 1),
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
-
+    /// Android "S1 E4 • Episode title".
     private var episodeLabel: String? {
         guard let season = route.seasonNumber, let episode = route.episodeNumber else {
             return route.episodeTitle
         }
         let code = "S\(season) E\(episode)"
-        return route.episodeTitle.map { "\(code)  \($0)" } ?? code
+        guard let title = route.episodeTitle?.trimmedNonEmpty else { return code }
+        return "\(code) • \(title)"
+    }
+
+    private func openAuditPanelIfRequested() {
+#if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let idx = args.firstIndex(of: "-audit-player-panel"),
+           args.indices.contains(idx + 1),
+           let panel = PlayerControlStrip.Panel(rawValue: args[idx + 1]) {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(2000))
+                presentedPanel = panel
+            }
+        }
+#endif
     }
 }
 
-/// Uniform transport control style: unfocused = translucent white circle
-/// with white glyph, focused = solid white with black glyph, Apple TV style.
-struct PlayerTransportButtonStyle: ButtonStyle {
-    var cornerRadius: CGFloat = 36
+/// Android `PlayerClockOverlay`: the wall clock and, for on-demand content,
+/// the local time playback finishes at the current speed.
+struct PlayerClockReadout: View {
+    let position: Double
+    let duration: Double
+    let speed: Double
 
-    @Environment(\.isFocused) private var isFocused
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(context.date.formatted(date: .omitted, time: .shortened))
+                    .font(.system(size: 30, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.96))
+                Text("Ends at \(endsAt(now: context.date))")
+                    .font(.system(size: 22, weight: .regular).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.78))
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(isFocused ? Color.black : Color.white)
-            .background(
-                isFocused ? Color.white : Color.white.opacity(0.16),
-                in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            )
-            .scaleEffect(
-                reduceMotion ? 1 :
-                    (isFocused ? 1.06 : (configuration.isPressed ? 0.95 : 1))
-            )
-            .animation(
-                reduceMotion ? nil : .easeOut(duration: 0.12),
-                value: isFocused
-            )
-            .animation(
-                reduceMotion ? nil : .easeOut(duration: 0.12),
-                value: configuration.isPressed
-            )
+    private func endsAt(now: Date) -> String {
+        guard duration > 0 else { return "--:--" }
+        let remaining = max(0, duration - position) / max(speed, 0.1)
+        return now.addingTimeInterval(remaining.rounded(.up)).formatted(date: .omitted, time: .shortened)
     }
 }
 

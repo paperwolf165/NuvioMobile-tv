@@ -8,12 +8,11 @@ struct SettingsTrackingSection: View {
     @ObservedObject var trackers: TrackerStore
 
     var body: some View {
-        NuvioPanel {
-            VStack(alignment: .leading, spacing: 18) {
-                Label("Tracking", systemImage: "checkmark.rectangle.stack")
-                    .nuvioTextStyle(.sectionTitle)
-                Text("Scrobble what you watch and browse your watchlist and lists in Library. Connections are per profile.")
-                    .foregroundStyle(.secondary)
+        SettingsWorkspaceContainer {
+            SettingsSectionCard(
+                title: "Tracking",
+                subtitle: "Scrobble what you watch and browse your watchlist and lists in Library. Connections are per profile."
+            ) {
                 ForEach(TrackerProvider.allCases) { provider in
                     providerRow(provider)
                 }
@@ -24,39 +23,35 @@ struct SettingsTrackingSection: View {
     @ViewBuilder
     private func providerRow(_ provider: TrackerProvider) -> some View {
         let state = trackers.state(provider)
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 16) {
-                Image(systemName: provider == .trakt ? "checkmark.seal" : "list.bullet.rectangle")
-                    .font(.title3)
-                    .frame(width: 40)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(provider.displayName).font(.headline)
-                    Text(statusText(state)).font(.callout).foregroundStyle(.secondary)
-                }
-                Spacer()
-                actionButton(provider, state: state)
-                    .frame(width: 300)
-            }
-            if case .awaitingApproval(let code) = state {
-                approvalPanel(provider, code: code)
-            }
+        SettingsPlainRow(
+            icon: provider == .trakt ? "checkmark.seal" : "list.bullet.rectangle",
+            title: provider.displayName,
+            subtitle: statusText(state),
+            value: actionTitle(state),
+            showsChevron: actionTitle(state) != nil,
+            action: action(provider, state: state)
+        )
+        if case .awaitingApproval(let code) = state {
+            approvalPanel(provider, code: code)
+                .padding(.vertical, 12)
         }
-        .padding(.vertical, 6)
     }
 
-    @ViewBuilder
-    private func actionButton(_ provider: TrackerProvider, state: TrackerStore.ConnectionState) -> some View {
+    private func actionTitle(_ state: TrackerStore.ConnectionState) -> String? {
         switch state {
-        case .notConfigured:
-            EmptyView()
-        case .disconnected, .failed:
-            NuvioButton(title: "Connect", symbol: "link") { trackers.connect(provider) }
-        case .awaitingApproval:
-            NuvioButton(title: "Cancel", symbol: "xmark") { trackers.cancelConnect(provider) }
-        case .connected:
-            NuvioButton(title: "Disconnect", symbol: "link.badge.minus") {
-                Task { await trackers.disconnect(provider) }
-            }
+        case .notConfigured: return nil
+        case .disconnected, .failed: return "Connect"
+        case .awaitingApproval: return "Cancel"
+        case .connected: return "Disconnect"
+        }
+    }
+
+    private func action(_ provider: TrackerProvider, state: TrackerStore.ConnectionState) -> (() -> Void)? {
+        switch state {
+        case .notConfigured: return nil
+        case .disconnected, .failed: return { trackers.connect(provider) }
+        case .awaitingApproval: return { trackers.cancelConnect(provider) }
+        case .connected: return { Task { await trackers.disconnect(provider) } }
         }
     }
 

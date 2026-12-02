@@ -52,6 +52,15 @@ struct StreamSidePanelView: View {
         )
         .defaultFocus($focusedRowID, snapshot.focusAnchorRowID)
         .focusSection()
+        .task {
+            // `defaultFocus` does not apply when the panel is inserted while
+            // another view holds focus (the player's control row), which
+            // left focus on the Reload chip instead of the playing stream.
+            try? await Task.sleep(for: .milliseconds(80))
+            if let anchor = snapshot.focusAnchorRowID, focusedRowID == nil {
+                focusedRowID = anchor
+            }
+        }
     }
 
     /// Android uses a 520dp panel; the tvOS player side-panel token owns the

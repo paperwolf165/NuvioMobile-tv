@@ -2,6 +2,7 @@ import SwiftUI
 
 struct StreamSourcesView: View {
     let summary: MetaSummary
+    var logo: String? = nil
     let type: String
     let videoID: String
     let contentID: String
@@ -275,6 +276,7 @@ struct StreamSourcesView: View {
             episodeTitle: episodeTitle,
             availableSources: orderedSources.compactMap(PlayerSourceOption.init),
             streamSources: orderedSources,
+            logo: logo,
             episodes: episodes,
             onSelectEpisode: onSelectEpisode
         ))

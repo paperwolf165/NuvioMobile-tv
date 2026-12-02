@@ -159,7 +159,9 @@ extension MPVPlayerController {
                     }
 #endif
                     let parameters = PlayerStreamParameters.read(from: mpv)
+                    let restarted = event.pointee.event_id == MPV_EVENT_PLAYBACK_RESTART
                     Task { @MainActor in
+                        if restarted { self.session.markStarted() }
                         self.session.update(paused: false, loading: false)
                         self.session.updateStreamParameters(parameters)
                         self.publishPlaybackOptions()

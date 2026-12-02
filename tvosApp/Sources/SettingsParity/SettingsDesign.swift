@@ -350,3 +350,99 @@ public struct SettingsSegmentedRow: View {
         return options.first?.id ?? ""
     }
 }
+
+/// A settings row for the sections that are not part of the parity tree
+/// (account, profiles, devices, tracking, storage): the same leading and
+/// trailing layout, sizes and focus style as `SettingsActionRowView`, so
+/// every Settings page reads as one design. Without an action it is a
+/// plain, non-focusable information row.
+struct SettingsPlainRow: View {
+    let icon: String?
+    let title: String
+    var subtitle: String? = nil
+    var value: String? = nil
+    var showsChevron = false
+    var destructive = false
+    var action: (() -> Void)? = nil
+
+    var body: some View {
+        if let action {
+            Button(action: action) { content }
+                .buttonStyle(NuvioFocusButtonStyle(cornerRadius: NuvioDesignTokens.Shapes.md))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(title))
+                .accessibilityValue(Text([subtitle, value].compactMap { $0 }.joined(separator: ", ")))
+        } else {
+            content
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var content: some View {
+        HStack(spacing: NuvioDesignTokens.Spacing.lg) {
+            SettingsRowLeading(icon: icon, title: title, subtitle: subtitle)
+                .foregroundStyle(destructive ? NuvioDesignTokens.Colors.error : NuvioDesignTokens.Colors.primaryText)
+            Spacer(minLength: NuvioDesignTokens.Spacing.md)
+            SettingsRowTrailing(valueText: value, showsChevron: showsChevron)
+        }
+        .padding(.horizontal, SettingsDesignMetrics.rowHorizontalPadding)
+        .padding(.vertical, SettingsDesignMetrics.rowVerticalPadding)
+        .frame(minHeight: SettingsDesignMetrics.rowMinimumHeight)
+        .contentShape(Rectangle())
+    }
+}
+
+/// `SettingsToggleRow` for a plain Bool that is not part of the parity
+/// settings tree (Home section toggles).
+struct SettingsBoolToggleRow: View {
+    let icon: String?
+    let title: String
+    var subtitle: String? = nil
+    let isOn: Bool
+    let onToggle: (Bool) -> Void
+
+    var body: some View {
+        Button {
+            onToggle(!isOn)
+        } label: {
+            HStack(spacing: NuvioDesignTokens.Spacing.lg) {
+                SettingsRowLeading(icon: icon, title: title, subtitle: subtitle)
+                Spacer(minLength: NuvioDesignTokens.Spacing.md)
+                Toggle("", isOn: .constant(isOn))
+                    .labelsHidden()
+                    .tint(NuvioDesignTokens.Colors.brand)
+                    .disabled(true)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, SettingsDesignMetrics.rowHorizontalPadding)
+            .padding(.vertical, SettingsDesignMetrics.rowVerticalPadding)
+            .frame(minHeight: SettingsDesignMetrics.rowMinimumHeight)
+        }
+        .buttonStyle(NuvioFocusButtonStyle(cornerRadius: NuvioDesignTokens.Shapes.md))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(Text(isOn ? "On" : "Off"))
+    }
+}
+
+/// Square icon button sized to sit at the end of a settings row
+/// (reorder arrows).
+struct SettingsRowIconButton: View {
+    let symbol: String
+    let label: String
+    var isEnabled = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: NuvioDesignTokens.Sizes.Icons.md, weight: .semibold))
+                .frame(width: SettingsDesignMetrics.rowMinimumHeight, height: SettingsDesignMetrics.rowMinimumHeight)
+        }
+        .buttonStyle(NuvioFocusButtonStyle(cornerRadius: NuvioDesignTokens.Shapes.md))
+        .disabled(!isEnabled)
+        .opacity(isEnabled ? 1 : NuvioDesignTokens.Effects.disabledOpacity)
+        .accessibilityLabel(label)
+    }
+}

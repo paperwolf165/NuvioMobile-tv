@@ -5,6 +5,9 @@ import UIKit
 final class MPVPlaybackSession: ObservableObject {
     @Published private(set) var isPaused = false
     @Published private(set) var isLoading = true
+    /// False from `loadfile` until mpv restarts playback with the first
+    /// frame (Android `hasRenderedFirstFrame`): drives the loading screen.
+    @Published private(set) var hasStarted = false
     @Published private(set) var position: Double = 0
     @Published private(set) var duration: Double = 0
     @Published private(set) var speed: Double = 1
@@ -21,7 +24,9 @@ final class MPVPlaybackSession: ObservableObject {
         streamParameters = parameters
     }
     @Published private(set) var isEnded = false
-    var onControlPress: (() -> Void)?
+    /// Remote input that reached the player surface while no control had
+    /// focus; nil for trackpad touches.
+    var onControlPress: ((UIPress.PressType?) -> Void)?
 
     weak var controller: MPVPlayerController?
 
@@ -83,6 +88,8 @@ final class MPVPlaybackSession: ObservableObject {
 
     func beginLoading() {
         isLoading = true
+        hasStarted = false
+        firstObservedPosition = nil
         errorMessage = nil
         audioTracks = []
         subtitleTracks = []
@@ -99,6 +106,10 @@ final class MPVPlaybackSession: ObservableObject {
         if let error, error != errorMessage { errorMessage = error }
     }
 
+    func markStarted() {
+        if !hasStarted { hasStarted = true }
+    }
+
     /// Playback reached EOF: post-play takes over from the controls.
     func markEnded() {
         isEnded = true
@@ -109,7 +120,18 @@ final class MPVPlaybackSession: ObservableObject {
         isEnded = false
     }
 
+    private var firstObservedPosition: Double?
+
     func update(position: Double, duration: Double) {
+        // Fallback for the playback-restart event: the clock moving means
+        // frames are on screen.
+        if !hasStarted, duration > 0, !isPaused {
+            if let first = firstObservedPosition {
+                if abs(position - first) > 0.4 { hasStarted = true }
+            } else {
+                firstObservedPosition = position
+            }
+        }
         if position != self.position { self.position = position }
         if duration != self.duration { self.duration = duration }
     }
@@ -166,6 +188,7 @@ final class MPVPlaybackSession: ObservableObject {
         self.position = position
         self.isPaused = isPaused
         self.isLoading = false
+        self.hasStarted = true
         self.errorMessage = nil
         self.activeSourceName = "1080p HEVC • Torrentio"
         self.audioTracks = [

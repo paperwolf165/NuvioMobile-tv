@@ -27,9 +27,6 @@ public struct DetailsCastSectionView: View {
         VStack(alignment: .leading, spacing: NuvioDesignTokens.Spacing.md) {
             DetailsSectionHeaderView(title: title, symbol: "person.2")
             creditRows
-            if !model.leadingMembers.isEmpty && !model.castMembers.isEmpty {
-                roleDivider
-            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: NuvioDesignTokens.Spacing.sm) {
                     ForEach(model.leadingMembers) { member in
@@ -39,6 +36,13 @@ public struct DetailsCastSectionView: View {
                             cardSize: cardSize,
                             onSelect: { onSelectMember(member) }
                         )
+                    }
+                    // Android: a hairline between the creators and the cast,
+                    // centred on the avatars inside the rail.
+                    if !model.leadingMembers.isEmpty && !model.castMembers.isEmpty {
+                        roleDivider
+                            .padding(.top, max(0, (cardSize - 72) / 2))
+                            .padding(.horizontal, NuvioDesignTokens.Spacing.sm)
                     }
                     ForEach(model.castMembers) { member in
                         DetailsCastMemberCard(
@@ -93,7 +97,6 @@ public struct DetailsCastSectionView: View {
         Rectangle()
             .fill(NuvioDesignTokens.Colors.neutral750)
             .frame(width: NuvioDesignTokens.Strokes.hairline, height: 72)
-            .padding(.leading, NuvioDesignTokens.Spacing.Rail.horizontalPadding)
             .accessibilityHidden(true)
     }
 }

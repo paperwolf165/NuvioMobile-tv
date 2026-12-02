@@ -42,7 +42,13 @@ final class DiscoveryStore: ObservableObject {
         descriptors = next
         let type = selectedType.flatMap { value in
             next.contains(where: { $0.type == value }) ? value : nil
-        } ?? next.first?.type
+        }
+            // Android `selectedDiscoverType = "movie"`; addons such as
+            // AIOMetadata also publish one custom type per catalog, and the
+            // first of those is often a personal list that is empty
+            // without a linked account.
+            ?? ["movie", "series"].first { value in next.contains(where: { $0.type == value }) }
+            ?? next.first?.type
         selectedType = type
         selectedCatalogID = defaultCatalogID(in: availableCatalogs)
         await reload()

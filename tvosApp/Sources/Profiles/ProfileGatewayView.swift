@@ -34,6 +34,8 @@ public struct ProfileGatewayView: View {
 
     @State private var controller: ProfileGatewayController
     @State private var focusedProfileID: Int?
+    /// Android opens on the profile in use, not the first card.
+    @FocusState private var cardFocus: Int?
     @State private var shakeTrigger = 0
     @State private var deliveredSelection = false
     @State private var previousErrorLockout = false
@@ -201,6 +203,7 @@ public struct ProfileGatewayView: View {
                     ) {
                         choose(profile)
                     }
+                    .focused($cardFocus, equals: profile.id)
                     .onFocusChanged { focused in
                         if focused { focusedProfileID = profile.id }
                     }
@@ -209,6 +212,7 @@ public struct ProfileGatewayView: View {
                     ProfileAddCardView(width: Layout.cardWidth, action: onCreateProfile)
                 }
             }
+            .defaultFocus($cardFocus, initialFocusID)
         }
     }
 

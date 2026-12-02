@@ -8,29 +8,25 @@ struct SettingsDevicesSection: View {
     @State private var pendingRevoke: DeviceSession?
 
     var body: some View {
-        NuvioPanel {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack {
-                    Label("Signed-in Devices", systemImage: "rectangle.connected.to.line.below")
-                        .nuvioTextStyle(.sectionTitle)
-                    Spacer()
-                    if devices.isLoading { ProgressView() }
+        SettingsSectionCard(title: "Signed-in Devices", subtitle: "Sign out devices you no longer use") {
+            if auth.session == nil {
+                SettingsPlainRow(icon: "rectangle.connected.to.line.below", title: "Sign in to see the devices on your Nuvio account")
+            } else {
+                ForEach(devices.sessions) { session in
+                    SettingsPlainRow(
+                        icon: symbol(session),
+                        title: title(session),
+                        subtitle: detail(session),
+                        value: session.isCurrent ? "This Apple TV" : "Sign Out",
+                        action: session.isCurrent ? nil : { pendingRevoke = session }
+                    )
                 }
-                if auth.session == nil {
-                    Text("Sign in to see the devices on your Nuvio account.")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(devices.sessions) { session in
-                        row(session)
-                    }
-                    NuvioButton(title: "Refresh", symbol: "arrow.clockwise") {
-                        Task { await devices.refresh(auth: auth) }
-                    }
-                    .frame(width: 260)
-                }
-                if let message = devices.message {
-                    NuvioStatusMessage(message: message, symbol: "info.circle")
-                }
+                SettingsPlainRow(
+                    icon: "arrow.clockwise",
+                    title: devices.isLoading ? "Refreshing…" : "Refresh",
+                    subtitle: devices.message,
+                    action: { Task { await devices.refresh(auth: auth) } }
+                )
             }
         }
         .task(id: auth.signedInEmail) { await devices.refresh(auth: auth) }
@@ -48,27 +44,6 @@ struct SettingsDevicesSection: View {
             Button("Cancel", role: .cancel) { pendingRevoke = nil }
         } message: {
             Text("That device will need to sign in to Nuvio again.")
-        }
-    }
-
-    private func row(_ session: DeviceSession) -> some View {
-        HStack(spacing: 16) {
-            Image(systemName: symbol(session))
-                .font(.title3)
-                .frame(width: 40)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title(session)).font(.headline)
-                Text(detail(session)).font(.callout).foregroundStyle(.secondary)
-            }
-            Spacer()
-            if session.isCurrent {
-                Text("This Apple TV").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
-            } else {
-                NuvioButton(title: "Sign Out", symbol: "rectangle.portrait.and.arrow.right") {
-                    pendingRevoke = session
-                }
-                .frame(width: 240)
-            }
         }
     }
 

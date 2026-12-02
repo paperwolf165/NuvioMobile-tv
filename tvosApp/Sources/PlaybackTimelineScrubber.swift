@@ -7,6 +7,8 @@ struct PlaybackTimelineScrubber: View {
     let isFocused: Bool
     let onSeek: (Double) -> Void
     let onInteraction: () -> Void
+    var onUp: () -> Void = {}
+    var onSelect: () -> Void = {}
 
     @State private var preview = 0.0
     @State private var pending: Double?
@@ -30,7 +32,9 @@ struct PlaybackTimelineScrubber: View {
                     enabled: duration > 0,
                     onChanged: { updatePreview(progress: $0 / 100) },
                     onEnded: scheduleCommit,
-                    onStep: { updatePreview(by: Double($0) * step); scheduleCommit() }
+                    onStep: { updatePreview(by: Double($0) * step); scheduleCommit() },
+                    onUp: onUp,
+                    onSelect: onSelect
                 )
             }
         }
@@ -115,6 +119,8 @@ private struct TimelinePanControl: UIViewRepresentable {
     let onChanged: (Double) -> Void
     let onEnded: () -> Void
     let onStep: (Int) -> Void
+    let onUp: () -> Void
+    let onSelect: () -> Void
 
     func makeUIView(context: Context) -> TimelinePanView {
         TimelinePanView(progress: progress, callbacks: callbacks)
@@ -126,7 +132,7 @@ private struct TimelinePanControl: UIViewRepresentable {
     }
 
     private var callbacks: TimelinePanView.Callbacks {
-        .init(changed: onChanged, ended: onEnded, step: onStep)
+        .init(changed: onChanged, ended: onEnded, step: onStep, up: onUp, select: onSelect)
     }
 }
 
@@ -135,6 +141,8 @@ private final class TimelinePanView: UIControl {
         let changed: (Double) -> Void
         let ended: () -> Void
         let step: (Int) -> Void
+        let up: () -> Void
+        let select: () -> Void
     }
 
     private let damping: CGFloat = 200
@@ -176,10 +184,17 @@ private final class TimelinePanView: UIControl {
         }
     }
 
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if presses.first?.type == .select { return }
+        super.pressesBegan(presses, with: event)
+    }
+
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         guard let type = presses.first?.type else { return super.pressesEnded(presses, with: event) }
         if type == .leftArrow { callbacks.step(-1) }
         else if type == .rightArrow { callbacks.step(1) }
+        else if type == .upArrow { callbacks.up(); super.pressesEnded(presses, with: event) }
+        else if type == .select { callbacks.select() }
         else { super.pressesEnded(presses, with: event) }
     }
 }

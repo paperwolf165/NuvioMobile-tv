@@ -144,6 +144,8 @@ struct SettingsView: View {
     private var pageContent: some View {
         switch page {
         case .account:
+            SettingsWorkspaceContainer {
+            VStack(alignment: .leading, spacing: SettingsDesignMetrics.sectionSpacing) {
             SettingsAccountSection(
                 auth: auth,
                 addons: addons,
@@ -153,15 +155,19 @@ struct SettingsView: View {
                 onSignOut: { showLogout = true }
             )
             SettingsDevicesSection(auth: auth, devices: deviceSessions)
+            }
+            }
         case .profiles:
-            SettingsAccountSection(
-                auth: auth,
-                addons: addons,
-                profiles: profiles,
-                focus: $focus,
-                showsAccount: false,
-                onSignOut: { showLogout = true }
-            )
+            SettingsWorkspaceContainer {
+                SettingsAccountSection(
+                    auth: auth,
+                    addons: addons,
+                    profiles: profiles,
+                    focus: $focus,
+                    showsAccount: false,
+                    onSignOut: { showLogout = true }
+                )
+            }
         case .layout:
             LayoutSettingsView(state: paritySettings.state, onChange: handleChange)
         case .discovery:
@@ -176,12 +182,6 @@ struct SettingsView: View {
             PlaybackSettingsView(state: paritySettings.state, onChange: handleChange)
         case .integrations:
             IntegrationsSettingsView(state: paritySettings.state, onChange: handleChange)
-            SettingsIntegrationsSection(
-                auth: auth,
-                addons: addons,
-                integrations: integrations,
-                focus: $focus
-            )
         case .tracking:
             SettingsTrackingSection(trackers: trackers)
         case .advanced:
@@ -206,32 +206,26 @@ struct SettingsView: View {
     }
 
     private var storageSection: some View {
-        NuvioPanel {
-            VStack(alignment: .leading, spacing: 16) {
-                Label("Storage", systemImage: "internaldrive")
-                    .nuvioTextStyle(.sectionTitle)
-                Text("Clear cached artwork and addon responses. Your library and addon list stay saved.")
-                    .foregroundStyle(.secondary)
-                NuvioButton(title: "Clear Network Cache", symbol: "trash") {
+        SettingsSectionCard(title: "Storage", subtitle: "Your library and addon list stay saved") {
+            SettingsPlainRow(
+                icon: "trash",
+                title: "Clear Network Cache",
+                subtitle: cacheMessage ?? "Clear cached artwork and addon responses",
+                action: {
                     URLCache.shared.removeAllCachedResponses()
                     Task { await ArtworkLoader.shared.clear() }
                     cacheMessage = "Network and artwork caches cleared."
                 }
-                .frame(width: 310)
-                .focused($focus, equals: .clearCache)
-                if let cacheMessage {
-                    NuvioStatusMessage(message: cacheMessage, symbol: "checkmark.circle.fill")
-                }
-                Divider()
-                Label(
-                    "Nuvio \(appVersion) on \(UIDevice.current.systemName) \(UIDevice.current.systemVersion)",
-                    systemImage: "appletv.fill"
-                )
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            }
+            )
+            .focused($focus, equals: .clearCache)
+            SettingsPlainRow(
+                icon: "appletv.fill",
+                title: "Nuvio \(appVersion)",
+                subtitle: "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)"
+            )
         }
     }
+
 
     private var appVersion: String {
         let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"

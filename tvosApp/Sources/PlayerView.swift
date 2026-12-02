@@ -15,6 +15,9 @@ struct PlayerRoute: Identifiable, Hashable {
     let availableSources: [PlayerSourceOption]
     /// The unflattened stream sources feeding the parity side panel.
     var streamSources: [StreamSource] = []
+    /// Title logo for the loading screen and pause overlay (Android
+    /// `uiState.logo`).
+    var logo: String? = nil
     let episodes: [PlayerEpisodeOption]
     let onSelectEpisode: (PlayerEpisodeOption) -> Void
 
@@ -84,8 +87,11 @@ struct PlayerView: View {
     @State private var skipIntervals: [SkipInterval] = []
     @State private var dismissedSkipIntervalIDs: Set<String> = []
     @State private var isControlPanelPresented = false
-    @State private var overlayOwnFocus = false
-    @State private var stripFocus = false
+    /// Android `showPauseOverlay`, raised 5s after a manual pause.
+    @State var showsPauseOverlay = false
+    @State private var pauseOverlayTask: Task<Void, Never>?
+    @State private var controlsInitialFocus: PlayerControlsOverlay.Control = .playPause
+    @FocusState private var surfaceFocused: Bool
     @StateObject var postPlay = PostPlayController(
         fetchRecommendations: { _ in [] },
         autoPlayTrailerEnabled: false,
@@ -104,6 +110,20 @@ struct PlayerView: View {
             Color.black.ignoresSafeArea()
             MPVPlayerView(session: session).ignoresSafeArea()
                 .onAppear { session.onControlPress = handleControlPress }
+            if showsInputSurface {
+                PlayerInputSurface(onPress: handleControlPress)
+                    .ignoresSafeArea()
+                    .focused($surfaceFocused)
+                    .onAppear { surfaceFocused = true }
+            }
+            if !session.hasStarted, session.errorMessage == nil {
+                PlayerLoadingOverlay(
+                    backdropURL: route.summary.background ?? route.summary.poster,
+                    logoURL: route.logo,
+                    title: route.title
+                )
+                .transition(.opacity)
+            }
             playerOverlayLayers
             if chrome.isControlsVisible {
                 PlayerControlsOverlay(
@@ -111,27 +131,28 @@ struct PlayerView: View {
                     session: session,
                     selectedSourceURL: selectedSourceURL ?? route.url,
                     activeSkipInterval: activeSkipInterval,
-                    onInteraction: { controls.registerInteraction() },
+                    initialFocus: controlsInitialFocus,
+                    showsClock: PersistedPlaybackSetting.toggle("playback.osdClock", default: true),
+                    onInteraction: { noteInteraction() },
                     onModalPresentationChanged: setControlPanelPresented,
                     onSkip: skip,
                     onSelectSource: switchSource,
                     onSelectEpisode: selectEpisode,
-                    onToggleStreamInfo: { showsStreamInfo.toggle() },
-                    onOwnFocusChanged: { focused in
-                        overlayOwnFocus = focused
-                        syncFocusHold()
+                    onToggleStreamInfo: {
+                        showsStreamInfo.toggle()
+                        if showsStreamInfo { cancelPauseOverlay() }
                     },
-                    onStripFocusChanged: { focused in
-                        stripFocus = focused
-                        syncFocusHold()
-                    }
+                    onHide: { controls.hide() }
                 )
                 .transition(.opacity)
             }
             // Android: one skip button, bottom-start (32dp in), lifted above
             // the controls while they are visible and drawn over them.
             SkipIntroButtonView(
-                interval: integrations.settings.skipIntroEnabled ? activeSkipInterval : nil,
+                // Android clears the interval behind the loading screen and
+                // the pause overlay, so the 10s auto-hide starts on video.
+                interval: integrations.settings.skipIntroEnabled && session.hasStarted
+                    && !showsPauseOverlay && !isControlPanelPresented ? activeSkipInterval : nil,
                 dismissed: false,
                 controlsVisible: controls.isVisible,
                 onSkip: {
@@ -141,8 +162,15 @@ struct PlayerView: View {
                 }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            .padding(.leading, NuvioDesignTokens.Spacing.Screen.horizontal)
-            .padding(.bottom, chrome.isControlsVisible ? 250 : 96)
+            .padding(.leading, PlayerControlMetrics.horizontalPadding)
+            .padding(.bottom, chrome.isControlsVisible ? 196 : 96)
+            .onMoveCommand { _ in
+                // Skip focused with the chrome hidden: any direction brings
+                // the controls up on play/pause (Android skip key handling).
+                guard !controls.isVisible else { return }
+                controlsInitialFocus = .playPause
+                noteInteraction()
+            }
             .ignoresSafeArea(.container, edges: .horizontal)
             .animation(.easeInOut(duration: 0.25), value: chrome.isControlsVisible)
             .onChange(of: chrome.isControlsVisible, initial: true) { _, visible in
@@ -242,9 +270,11 @@ struct PlayerView: View {
             nowPlaying = controller
             session.controllerApplySubtitleStyle(persistedSubtitleStyle)
             loadSkipIntervals()
-            controls.registerInteraction()
+            // Android starts on the loading screen with the controls hidden.
+            controls.hide()
         }
         .onDisappear {
+            cancelPauseOverlay()
             cancelNextEpisodeAutoplay()
             UIApplication.shared.isIdleTimerDisabled = false
             session.onControlPress = nil
@@ -283,16 +313,18 @@ struct PlayerView: View {
             }
             if paused {
                 controls.registerInteraction(keepVisible: true)
+                schedulePauseOverlay()
             } else {
-                controls.resumeAutoHide()
+                cancelPauseOverlay()
+                controls.registerInteraction()
             }
             syncNowPlaying(position: session.position, force: true)
         }
-        .onTapGesture {
-            controls.registerInteraction()
-        }
         .onExitCommand {
-            if nextEpisodeAutoplay != nil {
+            if showsPauseOverlay {
+                cancelPauseOverlay()
+                controls.registerInteraction(keepVisible: true)
+            } else if nextEpisodeAutoplay != nil {
                 cancelNextEpisodeAutoplay()
             } else if showsStreamInfo {
                 showsStreamInfo = false
@@ -311,6 +343,12 @@ struct PlayerView: View {
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: controls.isVisible)
+    }
+
+    /// The focus owner while nothing else on the player can take focus.
+    private var showsInputSurface: Bool {
+        !chrome.isControlsVisible && !postPlay.state.isVisible && nextEpisodeAutoplay == nil
+            && session.errorMessage == nil
     }
 
     private var activeSkipInterval: SkipInterval? {
@@ -352,18 +390,72 @@ struct PlayerView: View {
 
     private func setControlPanelPresented(_ presented: Bool) {
         isControlPanelPresented = presented
-        controls.registerInteraction(keepVisible: presented || session.isPaused)
+        if presented { cancelPauseOverlay() }
+        noteInteraction()
     }
 
-    /// Android `scheduleHideControls`: every key press (here, every focus
-    /// move) restarts a 3s countdown; focus on a control does not pin the
-    /// chrome on screen while playing.
-    private func syncFocusHold() {
+    /// Android `scheduleHideControls` + `onUserInteraction`: every key press
+    /// or focus move restarts the 3s countdown (held while paused or while a
+    /// panel is open) and, while paused, restarts the pause overlay delay.
+    private func noteInteraction() {
         controls.registerInteraction(keepVisible: isControlPanelPresented || session.isPaused)
+        if session.isPaused, !isControlPanelPresented { schedulePauseOverlay() }
     }
 
-    private func handleControlPress() {
-        controls.registerInteraction(keepVisible: isControlPanelPresented || session.isPaused)
+    /// Remote input that reached the video surface (no control focused).
+    /// Android with the controls hidden: center toggles playback, left and
+    /// right seek, up and down reveal the controls on play/pause.
+    private func handleControlPress(_ type: UIPress.PressType?) {
+        guard session.errorMessage == nil else { return }
+        if showsPauseOverlay {
+            cancelPauseOverlay()
+            controlsInitialFocus = .playPause
+            controls.registerInteraction(keepVisible: true)
+            return
+        }
+        guard !controls.isVisible, session.hasStarted else {
+            noteInteraction()
+            return
+        }
+        switch type {
+        case .playPause?:
+            // The system media command toggles playback; isPaused drives UI.
+            return
+        case .select?:
+            controlsInitialFocus = .playPause
+            session.toggle()
+            if !session.isPaused { noteInteraction() }
+        case .leftArrow?, .rightArrow?:
+            controlsInitialFocus = .timeline
+            session.seek(by: type == .leftArrow ? -10 : 10)
+            noteInteraction()
+        default:
+            controlsInitialFocus = .playPause
+            noteInteraction()
+        }
+    }
+
+    /// Android `schedulePauseOverlay`: 5s after a pause with no input, the
+    /// "You're watching" overlay replaces the controls.
+    private func schedulePauseOverlay() {
+        pauseOverlayTask?.cancel()
+        showsPauseOverlay = false
+        guard PersistedPlaybackSetting.toggle("playback.pauseOverlay", default: true),
+              session.isPaused, session.hasStarted, !session.isEnded else { return }
+        pauseOverlayTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled, session.isPaused, !session.isEnded,
+                  !isControlPanelPresented, !showsStreamInfo,
+                  session.errorMessage == nil, nextEpisodeAutoplay == nil else { return }
+            showsPauseOverlay = true
+            controls.hide()
+        }
+    }
+
+    private func cancelPauseOverlay() {
+        pauseOverlayTask?.cancel()
+        pauseOverlayTask = nil
+        if showsPauseOverlay { showsPauseOverlay = false }
     }
 
     private func switchSource(_ source: PlayerSourceOption) {

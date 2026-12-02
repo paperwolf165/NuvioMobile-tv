@@ -10,7 +10,7 @@ extension PlayerView {
     var chrome: PlayerChromeState {
         PlayerChromeState(flags: PlayerChromeFlags(
             showControls: controls.isVisible,
-            showPauseOverlay: session.isPaused && !controls.isVisible && !session.isEnded,
+            showPauseOverlay: showsPauseOverlay && session.isPaused && !session.isEnded,
             showStreamInfoOverlay: showsStreamInfo,
             hasError: session.errorMessage != nil
         ))
@@ -21,7 +21,10 @@ extension PlayerView {
             chrome: chrome,
             pauseContent: pauseOverlayContent,
             streamInfo: streamInfoData,
-            onDismissPauseOverlay: {},
+            onDismissPauseOverlay: {
+                showsPauseOverlay = false
+                controls.registerInteraction(keepVisible: true)
+            },
             onDismissStreamInfoOverlay: { showsStreamInfo = false }
         )
     }
@@ -34,6 +37,7 @@ extension PlayerView {
         content.episode = route.episodeNumber
         content.year = route.summary.releaseInfo
         content.type = route.summary.type
+        content.logoURL = route.logo.flatMap(URL.init(string:))
         content.description = route.summary.description
         content.showClock = PersistedPlaybackSetting.toggle("playback.osdClock", default: true)
         return content

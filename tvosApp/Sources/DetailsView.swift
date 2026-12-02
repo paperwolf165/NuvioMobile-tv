@@ -27,13 +27,17 @@ struct DetailsView: View {
                 VStack(alignment: .leading, spacing: 42) {
                     if isLoading {
                         DetailsLoadingView()
+                            .padding(.horizontal, NuvioDesignTokens.Spacing.Screen.horizontal)
                     } else if let errorMessage {
                         ErrorPanel(message: errorMessage, retry: reload)
+                            .padding(.horizontal, NuvioDesignTokens.Spacing.Screen.horizontal)
                     } else if let detail {
                         paritySections(detail)
                     }
                 }
-                .padding(.horizontal, NuvioDesignTokens.Spacing.Screen.horizontal)
+                // Sections pad themselves (104pt) so their rows can scroll
+                // edge to edge like Home; padding here doubled the inset and
+                // clipped every row 104pt short of the right edge.
                 .padding(.top, 64)
                 .padding(.bottom, 80)
             }

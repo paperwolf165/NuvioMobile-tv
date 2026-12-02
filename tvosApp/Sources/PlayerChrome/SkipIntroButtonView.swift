@@ -109,11 +109,11 @@ struct SkipIntroButtonView: View {
             // stretched across the whole screen.
             .fixedSize()
         }
-        .buttonStyle(SkipIntroButtonStyle(focused: isFocused))
+        // The style reads the button's own focus; an environment read on
+        // a modifier outside the button never saw it focused.
+        .buttonStyle(SkipIntroButtonStyle())
         .focused($focusRequested)
-        .focusable(canFocus)
-        .disabled(!canFocus)
-        .onFocusChanged { focused in
+        .onChange(of: focusRequested) { _, focused in
             isFocused = focused
         }
         .accessibilityLabel(label)
@@ -178,7 +178,7 @@ struct SkipIntroButtonView: View {
 /// Button chrome matching the Android card colors: dark translucent
 /// container, brand secondary when focused, inverted content color.
 private struct SkipIntroButtonStyle: ButtonStyle {
-    let focused: Bool
+    @Environment(\.isFocused) private var focused
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -188,10 +188,13 @@ private struct SkipIntroButtonStyle: ButtonStyle {
             .background(
                 RoundedRectangle(cornerRadius: NuvioDesignTokens.Shapes.md, style: .continuous)
                     .fill(focused
-                          ? NuvioDesignTokens.Colors.brand
+                          ? Color.white
                           : Color(red: 0x1E / 255, green: 0x1E / 255, blue: 0x1E / 255)
                               .opacity(0.85))
             )
+            // Android clips the countdown track to the card's corners.
+            .clipShape(RoundedRectangle(cornerRadius: NuvioDesignTokens.Shapes.md, style: .continuous))
+            .scaleEffect(focused && !reduceMotion ? 1.06 : 1)
             .opacity(configuration.isPressed ? 0.8 : 1)
             .animation(
                 reduceMotion ? nil : .easeOut(duration: NuvioMotion.focusTransition),

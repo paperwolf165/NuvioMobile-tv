@@ -79,6 +79,9 @@ public struct DetailsPosterCard: View {
                         }
                     }
                     .padding(.horizontal, NuvioDesignTokens.Spacing.xxs)
+                    // Keep labels to the artwork width so a long title is
+                    // truncated instead of widening the card and the gap.
+                    .frame(width: NuvioDesignTokens.Sizes.Cards.continueWatching.width, alignment: .leading)
                 }
             }
         }
